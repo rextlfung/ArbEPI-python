@@ -683,7 +683,8 @@ def draw(d):
         ([('title', 'Multi-scale low rank (--reg mslr)'), ('mono', 'MultiScaleLowRank'),
           ('math', r'R(x) = \sum_k \lambda_k \sum_b \|P_b(x_k)\|_*'),
           ('math', r'x = \sum_k x_k'),
-          ('para', 'one component per patch scale; nuclear norm of each space × time patch')],
+          ('para', 'one component per patch scale; nuclear norm of each space × time patch; '
+                   'patch grid shifted randomly each iteration')],
          [('title', 'POGM with restart'), ('mono', 'solvers.pogm_restart'),
           ('para', 'proximal gradient; the prox is singular-value soft-thresholding of each '
                    'patch. --mom fpgm or pgm also available')]),

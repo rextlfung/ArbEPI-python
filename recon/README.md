@@ -95,12 +95,12 @@ $PY -m recon.rss $DAT $SEQ
 # Iterative SENSE with no regularizer (conjugate gradient), B0-corrected
 $PY -m recon.sense $DAT $SEQ --reg none --B0
 
-# Locally low rank (6x6x6 patches, stride 3), B0 + R2* corrected
-$PY -m recon.sense $DAT $SEQ --reg mslr --B0 --R2star --patch 6 6 6 --stride 3 3 3
+# Locally low rank (6x6x6 patches, cycle spinning), B0 + R2* corrected
+$PY -m recon.sense $DAT $SEQ --reg mslr --B0 --R2star --patch 6 6 6
 
 # Global + local low rank (two scales)
 $PY -m recon.sense $DAT $SEQ --reg mslr --B0 \
-    --patch full --stride full --patch 15 15 15 --stride 5 5 5
+    --patch full --patch 15 15 15
 
 # L1-wavelet + TV on the first 10 frames
 $PY -m recon.sense $DAT $SEQ --reg wavelet-tv --B0 --frames 0-9
@@ -360,17 +360,21 @@ $$g(X_1,\dots,X_K) = \sum_k \lambda_k \sum_{\text{patches } b} \|P_b(X_k)\|_*$$
   (`--patch full`) gives a **globally low-rank** one; both together give the
   global + local decomposition.
 - `--stride` controls patch overlap (defaults to the patch size, i.e. no
-  overlap, except for the default 6 6 6 patch, which uses stride 3).
-- `--cycle-spin` (with `--cycle-spin-seed`) moves every local scale's patch grid
-  by a random shift in `[0, stride)` along each axis at every iteration
-  (cycle spinning), so non-overlapping patches (`--stride` = `--patch`, `1/p^3`
+  overlap).
+- **Cycle spinning** is on by default (`--no-cycle-spin` keeps the grid fixed;
+  `--cycle-spin-seed` sets the shifts). It moves every local scale's patch grid
+  by one random shift in `[0, stride)` along each axis at every iteration
+  (cycle spinning), so non-overlapping patches (the default stride, `1/p^3`
   of the SVDs of stride 1, about `1/8` of stride `p/2` per axis) stand in for
   overlapping ones without a fixed block boundary. The shifted volume is rolled
   periodically, so patches at one edge wrap to the opposite edge (harmless while
   the object stays away from the field of view's edge). The penalty is a
   different one every iteration, so the cost trace is noisy and `--conv-tol`
-  and POGM's restart rule do not apply: use `--mom pgm` (or `fpgm`) with
-  `--conv-tol 0`. Global (whole-volume) scales are not shifted. The returned
+  and POGM's restart rule, which assume one fixed objective, are not guaranteed to
+  be meaningful; `--mom pgm --conv-tol 0` is the conservative choice. One shift per
+  iteration is what BART's `randshift` and Saucedo et al. (IEEE TMI) use; the
+  convergence proof (Kamilov et al., 2014, for wavelets) needs a step size that
+  shrinks as 1/sqrt(iteration), whereas the step here is constant. Global (whole-volume) scales are not shifted. The returned
   image is one prox output, so it carries the last iteration's grid.
 - `--init RECON.h5` starts from that recon's `X` (same frames and scales) instead of
   A^H y, to run more iterations of an earlier result. PGM has no momentum, so a PGM
