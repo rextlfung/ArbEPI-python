@@ -311,7 +311,7 @@ def test_run_sense_divides_kspace_by_recorded_noise_var(tmp_path):
         f.attrs["noise_var"] = 4.0
     r = run_sense(fn_ksp=fn_ksp, fn_smaps=fn_smaps, reg="none", niters=30, device=DEVICE)
     torch.testing.assert_close(r.X_recon, x_true / 2, atol=1e-3, rtol=1e-3)
-    # normalize_noise=False (what recon.utils.validate passes) skips the scaling
+    # normalize_noise=False (what recon.studies.validate passes) skips the scaling
     r = run_sense(fn_ksp=fn_ksp, fn_smaps=fn_smaps, reg="none", niters=30, device=DEVICE,
                   normalize_noise=False)
     torch.testing.assert_close(r.X_recon, x_true, atol=1e-3, rtol=1e-3)

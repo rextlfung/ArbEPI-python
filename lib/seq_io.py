@@ -1,9 +1,5 @@
-"""What every sequence generator does at its end, and its scan_info.mat access.
-
-`finalize_sequence` (timing check, FOV/Name definitions, write the .seq) and
-`patch_scan_info` (overwrite a few keys of sequences/ArbEPI.py's scan_info.mat)
-were copied into each of ArbEPI/EPIcal/noise/deGRE/meGRE; `load_blip_steps`
-is the schedule read EPIcal and noise start with.
+"""What every sequence generator does at its end (timing check, FOV/Name
+definitions, writing the .seq), and scan_info.mat access.
 """
 
 import os

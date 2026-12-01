@@ -233,10 +233,7 @@ def nominal_te_value(per_echo_values, ETL: int):
     min_te definition of the nominal TE echo. Exact index ETL//2 for odd
     ETL; average of ETL//2-1 and ETL//2 for even ETL (the shipped default,
     ETL=54). Shared by plot_one_tr below and
-    plot/compare_readout_pns.py's te_realized, which used to embody two
-    different, individually half-wrong (correct only for one parity)
-    conventions for this same quantity -- see docs/review-findings.md
-    items 127/149."""
+    plot/compare_readout_pns.py's te_realized (docs/review-findings.md items 127/149)."""
     if ETL % 2 == 0:
         return 0.5 * (per_echo_values[ETL // 2 - 1] + per_echo_values[ETL // 2])
     return per_echo_values[ETL // 2]
@@ -304,7 +301,7 @@ def plot_pns_one_tr(seq: pp.Sequence, params: Params, shot_index: int = 0) -> ma
     gradients are sampled from t=0 through the window's end and only the
     requested [shot_index*TR, (shot_index+1)*TR) slice of the resulting
     PNS waveform is plotted -- windowing the *sample_gradients_tesla_per_m*
-    call itself (as an earlier version of this function did) would silently
+    call itself would silently
     drop the prior shot's trailing slew activity and under-report PNS near
     the window's start (docs/review-findings.md item 121)."""
     t0 = shot_index * params.TR

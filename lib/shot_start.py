@@ -27,6 +27,11 @@ def draw_spoil_scales(params: Params, spoil_rng: np.random.Generator) -> Tuple[f
     )
 
 
+def rf_spoil_phase(params: Params, rf_count: int) -> float:
+    """Quadratic RF-spoiling phase (rad) of the rf_count-th excitation."""
+    return (0.5 * params.rf_phase_0 * rf_count**2) % 360.0 / 180 * np.pi
+
+
 def add_fatsat_and_excitation(
     seq: pp.Sequence,
     params: Params,
@@ -61,10 +66,7 @@ def add_fatsat_and_excitation(
             pp.scale_grad(gz_spoil, z_scale),
         )
 
-    # RF spoiling (quadratic phase cycling)
-    rf_phase = (0.5 * params.rf_phase_0 * rf_count**2) % 360.0
-    rf.phase_offset = rf_phase / 180 * np.pi
-    adc.phase_offset = rf_phase / 180 * np.pi
+    rf.phase_offset = adc.phase_offset = rf_spoil_phase(params, rf_count)
 
     # Slab-selective excitation + slice-select rephaser
     if rfsat is None:

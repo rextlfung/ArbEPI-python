@@ -342,7 +342,9 @@ def test_simulate_from_generated_scan_info(built_seq_dir, tmp_path):
     np.testing.assert_allclose(protocol.fov_mm, params.fov * 1e3)
     assert protocol.fa_deg == pytest.approx(params.fa)
     assert protocol.tr_shot_ms == pytest.approx(params.TR * 1e3)
-    assert protocol.te_ms == pytest.approx(params.TE * 1e3, abs=1e-3)
+    # the TE delay is floored to the 4 us block raster
+    raster_ms = params.sys.block_duration_raster * 1e3
+    assert protocol.te_ms == pytest.approx(params.TE * 1e3, abs=raster_ms + 1e-6)
     assert protocol.t_ref_s == pytest.approx(nominal_te_s(scan_info, params.ETL))
     assert protocol.acceleration == pytest.approx(params.R, rel=0.01)
 

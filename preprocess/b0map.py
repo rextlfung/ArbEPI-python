@@ -36,10 +36,6 @@ JULIA_DIR = os.path.join(os.path.dirname(__file__), 'julia')
 JULIA_SCRIPT = os.path.join(JULIA_DIR, 'b0map.jl')
 
 
-def julia_available() -> bool:
-    return shutil.which('julia') is not None
-
-
 def drop_small_components(mask: np.ndarray, min_size: int) -> np.ndarray:
     """mask without its 6-connected components smaller than min_size voxels."""
     if min_size <= 1 or not mask.any():
@@ -101,7 +97,8 @@ def estimate_b0map(
     Returns deGRE-grid 'b0_map', 'finit_hz' (the ROMEO-unwrapped start) and
     'mask' (bool).
     """
-    if not julia_available():
+    julia = shutil.which('julia')
+    if julia is None:
         raise RuntimeError(
             'estimate_b0map: no `julia` executable on PATH -- install it '
             '(https://julialang.org/install/) or set estimate_b0=False.'
@@ -117,7 +114,7 @@ def estimate_b0map(
                 f.create_dataset('emap_degre', data=emap_degre.astype(np.float32))
         subprocess.run(
             [
-                shutil.which('julia'), f'--project={JULIA_DIR}', JULIA_SCRIPT,
+                julia, f'--project={JULIA_DIR}', JULIA_SCRIPT,
                 fn_in, fn_out, fn_in if smaps_degre is not None else '',
                 str(crop), str(mask_thresh), precon, str(int(min_component)),
             ],

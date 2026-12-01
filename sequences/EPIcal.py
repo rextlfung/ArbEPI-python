@@ -5,12 +5,9 @@ readout lines at k-space center. Requires scan_info.mat from a prior
 generate_arbepi() run (used to match readout gradient design so the
 calibration trajectory matches the imaging trajectory).
 
-Outputs: <output_dir>/EPIcal.seq. kxoe<Nx>.mat (odd/even echo k-space
-trajectories for ghost correction, now scan_info.mat's kxo/kxe) used to be
-written here too, but is now written by sequences/ArbEPI.py instead --
-EPIcal's own kx trajectory is identical to ArbEPI's (this sequence is just
-ArbEPI's readout with the y/z blips zeroed, which doesn't affect gx
-timing/area at all), so there's no need for a second, redundant copy.
+Outputs: <output_dir>/EPIcal.seq. Its kx trajectory is identical to ArbEPI's
+(the same readout with the y/z blips zeroed), so kxo/kxe in scan_info.mat apply
+to both.
 """
 
 import os

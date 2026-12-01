@@ -1,42 +1,24 @@
 """deGRE: 3D spoiled dual-echo GRE B0 field-mapping sequence.
 
-Ported from ../ArbEPI/src/GRE.m (this repo's former single-echo GRE)
-upgraded to match Jayden's MATLAB/Pulseq B0 mapping sequence:
+Ported from ../ArbEPI/src/GRE.m, with a second echo after HarmonizedMRI's B0
+mapping sequence:
 https://github.com/HarmonizedMRI/B0shimming/blob/main/sequence/Pulseq/writeB0.m
-A B0 map is just a GRE acquired at two echo times: field offset is
-recovered from the phase difference between the two echoes -- hence
-"deGRE" (dual-echo GRE), not plain "GRE", once this stopped being a
-single-echo sequence.
+The field map comes from the phase difference between the two echoes, the
+sensitivity maps from the first one.
 
-Two deliberate deviations from writeB0.m, both carried over from this
-repo's original single-echo GRE rather than re-derived from writeB0.m:
-  - Excitation stays the slab-selective sinc pulse the single-echo GRE
-    already used (writeB0.m instead excites non-selectively with a short
-    block pulse) -- this repo's GRE-family sequences image the same slab
-    as the main EPI sequence, so a non-selective pulse would change what
-    volume gets mapped, not just how.
+Two deliberate differences from writeB0.m:
+  - Excitation is slab selective (writeB0.m excites non-selectively with a
+    short block pulse), so the scan maps the slab the EPI images.
   - No fat saturation (writeB0.m has none either): the two echo times are
     themselves the fat-suppression mechanism -- see TE_degre's definition
     in params.py.
 
-Outputs: <output_dir>/deGRE.seq (Pulseq format). Still usable for
-coil-sensitivity-map estimation (smaps.py, preprocess.py, the removed recon/sigpy_recon.py)
-via either echo, in addition to now producing B0 map data -- those
-preprocessing modules key off their own `_gre` raw-data naming convention
-for acquired ScanArchives, independent of this file's name.
+Outputs: <output_dir>/deGRE.seq (Pulseq format).
 
-Note: this file inlines the slab-selective excitation pulse construction
-rather than calling make_excitation_pulse, but does apply the same
-`gz_ss.delay = rf.delay - gz_ss.rise_time` resync after trap4ge that
-lib/make_excitation_pulse.py does. GRE.m (and an earlier version of this
-file) omitted that resync, exactly mirroring GRE.m's own inline
-construction -- but trap4ge always rebuilds the trapezoid from scratch via
-pp.make_trapezoid (see lib/trap4ge.py), which resets delay to 0
-regardless of whether the rise/flat/fall rounding itself changes anything;
-without the resync this decenters the RF pulse within gz_ss's flat top
-right now, not just if crt ever changes, leaving a nonzero residual kz at
-readout (confirmed via test_degre_excitation_is_centered, the deGRE
-analogue of test_epical_trajectory_is_centered).
+The excitation is built inline rather than by make_excitation_pulse, with the
+same `gz_ss.delay = rf.delay - gz_ss.rise_time` resync: trap4ge rebuilds the
+trapezoid with delay 0, which would decenter the RF pulse in gz_ss's flat top
+and leave a residual kz at readout (test_degre_excitation_is_centered).
 """
 
 import math
@@ -49,6 +31,7 @@ from tqdm import tqdm
 from lib.make_prephasers import prephase_rewinders, stretched_prephasers
 from lib.readout_from_params import degre_sys
 from lib.seq_io import finalize_sequence, patch_scan_info
+from lib.shot_start import rf_spoil_phase
 from lib.trap4ge import trap4ge
 from params import Params
 
@@ -66,12 +49,8 @@ def generate_degre(params: Params, seqname: str = 'deGRE') -> pp.Sequence:
     seq = pp.Sequence(system=sys)
 
     # Slab-selective excitation (same slice/slab geometry as EPI, but its
-    # own Ernst-angle flip/RF duration for this sequence's much shorter
-    # TR_degre -- see params.py's alpha_degre/rf_dur_degre, computed for
-    # exactly this purpose (docs/review-findings.md item 125: this used to
-    # excite with the EPI sequence's fa/rf_dur instead, a >3x error in both
-    # that over-saturated deGRE's steady state and ate far more of
-    # TR_degre's budget than necessary).
+    # own Ernst-angle flip and RF duration for the much shorter TR_degre:
+    # params.alpha_degre/rf_dur_degre, not the EPI's fa/rf_dur).
     rf, gz_ss, gz_ssr = pp.make_sinc_pulse(
         params.alpha_degre / 180 * math.pi,
         duration=params.rf_dur_degre,
@@ -242,10 +221,7 @@ def generate_degre(params: Params, seqname: str = 'deGRE') -> pp.Sequence:
             z_step = pe2_steps[iZ - 1] if iZ > 0 else 0.0
 
             for c in range(len(params.TE_degre)):
-                # RF spoiling
-                rf_phase = (0.5 * params.rf_phase_0 * rf_count**2) % 360.0
-                rf.phase_offset = rf_phase / 180 * math.pi
-                adc.phase_offset = rf_phase / 180 * math.pi
+                rf.phase_offset = adc.phase_offset = rf_spoil_phase(params, rf_count)
                 rf_count += 1
 
                 # Mark start of segment (block group) with a label, as

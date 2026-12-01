@@ -11,7 +11,7 @@ torch = pytest.importorskip("torch")
 from recon.regularizers import (  # noqa: E402
     SVST,
     MultiScaleLowRank,
-    SectionL1,
+    SectionProx,
     SumScales,
     Wavelet3D,
     WaveletTV,
@@ -175,7 +175,7 @@ def test_wavelet_tv_g_norm_bound_holds():
 
 
 def test_section_l1_thresholds_each_section_with_its_own_lambda():
-    prox = SectionL1([1.0, 2.0], [2, 3])
+    prox = SectionProx(["l1", "l1"], [1.0, 2.0], [2, 3])
     v = torch.tensor([3.0, -0.5, 3.0, -2.5, 1.0], device=DEVICE)
     out = prox(v, 0.5)  # thresholds 0.5 and 1.0
     expected = torch.tensor([2.5, 0.0, 2.0, -1.5, 0.0], device=DEVICE)

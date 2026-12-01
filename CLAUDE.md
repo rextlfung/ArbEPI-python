@@ -1027,11 +1027,12 @@ of older modules; see git history for those):
 | file | contents |
 |---|---|
 | `operators.py` | the encoding operator A: `SENSE` (smaps -> FFT -> sample), `SENSE_B0` (time-segmented B0 phase accrual), `SENSE_B0_R2star` (phase accrual + R2* magnitude decay), and builders `build_sense`/`build_sense_b0`/`build_sense_b0_r2star` returning a per-frame `BlockDiagonal` |
-| `regularizers.py` | g(x): `MultiScaleLowRank` (multi-scale low-rank prox/cost, patch SVST, `SumScales`), `WaveletTV` (`Wavelet3D` + periodic finite differences, `SectionL1` prox), `SpatioTemporalWaveletTV` (`WaveletTV` on every frame jointly via `PerFrame`, plus non-periodic temporal TV as its own prox, `TemporalTVProx`, PDHG's proximable term -- review item 263), `TemporalHighPass` (DCT projector onto temporal frequencies above a cutoff, for the smooth penalty (mu/2)\|\|P x\|\|^2) |
+| `regularizers.py` | g(x): `MultiScaleLowRank` (multi-scale low-rank prox/cost, patch SVST, `SumScales`), `WaveletTV` (`Wavelet3D` + periodic finite differences, `SectionProx`), `SpatioTemporalWaveletTV` (`WaveletTV` on every frame jointly via `PerFrame`, plus non-periodic temporal TV as its own prox, `TemporalTVProx`, PDHG's proximable term -- review item 263), `TemporalHighPass` (DCT projector onto temporal frequencies above a cutoff, for the smooth penalty (mu/2)\|\|P x\|\|^2) |
 | `solvers.py` | `pogm_restart` (PGM/FPGM/POGM with gradient restart + `conv_tol`), `pdhg` (Condat-Vu primal-dual via mirtorch's `FBPD`, for regularizers without a closed-form prox), `cg` |
 | `sense.py` | driver: `run_sense(reg=...)` + CLI (`--reg {none,mslr,wavelet-tv}`, `--B0`, `--R2star`, `--frames`, `--patch`/`--stride`, `--hp-weight`/`--hp-cutoff` (any reg), `--lamb-ttv`/`--joint` (wavelet-tv), `--tag`, ...). `none` -> CG, `mslr` -> POGM, `wavelet-tv` -> PDHG (TV has no closed-form prox), per frame unless a temporal term or `--joint` makes it joint. `--device` defaults to cuda if available, else cpu (everything also runs on CPU, slowly) |
 | `rss.py` | root-sum-of-squares, GPU-batched over frames |
-| `utils.py` | I/O (`read_frames_cropped`, `load_*`, `load_and_gather_ksp`, `save_result`, ...), operator norms (`estimate_spectral_norm`, `check_operator_unitary`), `tsnr_report`, and the one-off `sweep`/`benchmark`/`validate` analyses (`python -m recon.utils {tsnr,sweep,benchmark,validate}`) |
+| `utils.py` | I/O (`read_frames_cropped`, `load_*`, `load_and_gather_ksp`, `save_result`, ...), operator norms (`estimate_spectral_norm`, `check_operator_unitary`), `tsnr_report` (`python -m recon.utils tsnr`) |
+| `studies.py` | the one-off `sweep`/`benchmark`/`validate` analyses (`python -m recon.studies ...`) |
 | `demo.ipynb` | runs every recon type on `20260915ball/2_6x_2.4mm` |
 
 Outputs land in `<datdir>/recon/sense_<reg>[_b0|_b0r2star]/` and
@@ -1169,7 +1170,7 @@ because the GPU had to be free by a deadline and a segment is saved when it ends
 
 `SENSE_B0`/`SENSE_B0_R2star` add B0 off-resonance (and R2* decay) modeling on
 top of `SENSE` -- see the "B0 off-resonance correction" subsection below for
-the design and investigation history. `utils.py`'s `sweep` and `benchmark`
+the design and investigation history. `studies.py`'s `sweep` and `benchmark`
 are the one-off analyses that produced the numbers cited there.
 
 **`recon/operators.py`'s `SENSE`** is a custom `mirtorch.linear.
@@ -1249,7 +1250,7 @@ data** (2026-08-25, RTX A6000, `20260822ball_radial` and `20260822ball_laminar`
 datasets -- the two `mask2epi` trajectory variants from the same acquisition,
 see `../mslr-recon/experiments/20260822ball.jl`'s header -- both
 `Nx,Ny,Nz,Nvc,Nt = 240,240,45,18,30`, `R~9`, all six run via
-`recon/utils.py`, which re-derives every reconstruction
+`recon/studies.py`, which re-derives every reconstruction
 parameter from the Julia `.mat`'s own saved fields rather than
 re-specifying them, so it always replicates exactly what the reference run
 used):
@@ -1438,7 +1439,7 @@ product (`BT = Δf_range * T_readout ≈ 370 Hz * 0.072 s ≈ 27`) -- the one
 test that seemed to validate a small `L` (`test_more_segments_reduces_
 error_in_the_realistic_regime`'s "L=16 is ~exact" result) turned out to be
 an artifact of its own synthetic grid having only 12 distinct echo times,
-not evidence about the real `ETL=60` scale. `recon/utils.py`
+not evidence about the real `ETL=60` scale. `recon/studies.py`
 reproduces the ground-truth construction at the real scale (`Ny=ETL=60`,
 real field-map range/echo spacing) and sweeps `L` directly: there's a
 sharp, Nyquist-like phase transition around `L≈27-32` (matching the
@@ -1471,7 +1472,7 @@ the histogram spans the whole range: review item 259); raise it
 further before lowering it.
 
 **Cost of that choice, measured not extrapolated**
-(`recon/utils.py`, synthetic tensors at this repo's real scale
+(`recon/studies.py`, synthetic tensors at this repo's real scale
 -- 240x240x45, 18 coils, 30 frames, `K≈288,000` samples/frame, on a free
 RTX A6000): one forward+adjoint pass costs `L=6`: 5.78s, `L=32`: 30.63s,
 `L=60` (`=ETL`, the accuracy ceiling): 57.40s -- essentially linear in `L`
