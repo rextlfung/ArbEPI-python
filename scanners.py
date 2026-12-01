@@ -1,11 +1,12 @@
 """GE scanner hardware profiles.
 
 A single source of truth for the gradient/RF hardware limits that both
-`.seq` generation (Siemens-format Pulseq, via `params.py`'s `sys`) and GE
+`.seq` generation (via `params.py`'s `sys`) and GE
 `.pge` export/feasibility checking (`ge/ge_export.py`) must agree on, so a
 sequence built for a given scanner cannot silently drift out of sync with
-that scanner's actual limits (see the `g_max`/`slew_max` unit-drift bug
-this module replaces, described in CLAUDE.md/README.md history).
+that scanner's actual limits. Only GE profiles exist: the `.seq` files use
+GE's rasters (4 us gradient/block, 2 us ADC), and another vendor's 10 us
+rasters would need changes to the readout design as well as a new entry here.
 
 `max_grad`/`max_slew` here are the values used to build the `.seq` file
 itself (via `params.py`'s `pp.Opts` construction, which reads every one of

@@ -73,7 +73,8 @@ def calc_te_tr_delays(
         tr_delay = math.floor((TR - min_tr) / sys.block_duration_raster) * sys.block_duration_raster
     else:
         warnings.warn(
-            f'Minimum achievable TR ({min_tr * 1e3:.3f} ms) exceeds prescribed TR ({TR * 1e3:.3f} ms).'
+            f'Minimum achievable TR ({min_tr * 1e3:.3f} ms) exceeds prescribed TR '
+            f'({TR * 1e3:.3f} ms per shot, i.e. volume_tr / Nshots).'
         )
         tr_delay = 0.0
 

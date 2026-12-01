@@ -107,7 +107,8 @@ py-modules = ["params", "scanners"]
 
 [tool.setuptools.packages.find]
 include = [
-    "sample*", "lib*", "sequences*", "plot*", "ge*", "preprocess*", "recon*", "simulate_fmri*",
+    "sample*", "lib*", "sequences*", "plot*", "ge*", "preprocess*", "recon*",
+    "postprocess*", "analyze*", "simulate_fmri*",
 ]
 
 [tool.ruff]

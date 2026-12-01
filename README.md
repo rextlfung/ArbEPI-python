@@ -1,6 +1,35 @@
-# ArbEPI-python: Python/pypulseq port of ArbEPI
+# ArbEPI-python: 3D-EPI fMRI from arbitrary sampling masks
 
-Python port of [ArbEPI](../ArbEPI) (MATLAB/Pulseq), using [pypulseq](https://github.com/imr-framework/pypulseq) as the Pulseq layer. Generates fast, vendor-agnostic 3D-EPI sequences from arbitrary 2D `(ky, kz)` sampling masks in the phase-encode-partition plane, exports them to GE (`.pge`), and preprocesses and reconstructs the resulting scanner data (`preprocess/`, `recon/`).
+Acquire, reconstruct and analyze highly accelerated 3D-EPI fMRI:
+
+- **sequences** from any 2D `(ky, kz)` sampling mask, one mask per frame, as [Pulseq](https://pulseq.github.io/) `.seq` files ([pypulseq](https://github.com/imr-framework/pypulseq)), exported to GE `.pge`;
+- **preprocessing** of the raw GE data (ghost correction, ramp-sample gridding, coil compression, sensitivity and B0 maps);
+- **reconstruction** (SENSE with B0 and R2\* modeling, low-rank and wavelet/TV priors);
+- **motion correction and activation maps**;
+- **simulated scans** that go through the same pipeline, with a known truth.
+
+It started as a Python port of the MATLAB [ArbEPI](https://github.com/rextlfung/ArbEPI). **Running the sequences needs a GE scanner** with the pge2 interpreter: the `.seq` files use GE's 4 µs rasters and do not load on other vendors' interpreters. Everything from preprocessing on needs no scanner, and the reconstruction reads k-space from any source ([your own data](recon/README.md#your-own-data)).
+
+## Start with a notebook
+
+The quickest way in: open the notebook closest to what you want, run it, then change its Settings cell to your own case. The saved outputs can be read [on the documentation site](docs/notebooks.md) or on GitHub without running anything.
+
+| Notebook | What it shows | Needs | Run time |
+|---|---|---|---|
+| [`quickstart.ipynb`](quickstart.ipynb) | **the whole pipeline**: protocol → sequences → simulated raw data → preprocessing → reconstruction → score against the truth | `.venv-simulate`, CPU | 5 min |
+| [`demo.ipynb`](demo.ipynb) | designing a protocol, **your own sampling mask**, trajectories, pulse diagram, PNS, GE check | main env | 1 min |
+| [`preprocess/demo.ipynb`](preprocess/demo.ipynb) | each preprocessing step on a real scan, and every option | a scan, GERecon | 10 min |
+| [`recon/demo.ipynb`](recon/demo.ipynb) | every reconstruction on a real scan | a preprocessed scan, GPU | 12 min |
+| [`recon/demo_custom.ipynb`](recon/demo_custom.ipynb) | **your own k-space and your own regularizer**, Python API | `.venv-recon`, CPU | 2 min |
+| [`analyze/demo.ipynb`](analyze/demo.ipynb) | motion correction, brain mask, activation maps, comparing and scoring reconstructions | main env, CPU | 1–2 min |
+| [`simulate_fmri/demo.ipynb`](simulate_fmri/demo.ipynb) | a full-size simulated fMRI study: physiological noise, spectra, effect of the B0 model | `.venv-simulate`, GPU | hours (minutes once computed) |
+
+Which one, if you...
+
+- **design sequences**: `demo.ipynb`, then [Running a scan session](#running-a-scan-session).
+- **work on reconstruction**: `recon/demo_custom.ipynb`; no scanner or sequence code involved.
+- **were handed `<seq>_recon.h5` files and a paradigm**: `analyze/demo.ipynb`. `uv sync --extra analyze` is all you need (no GPU, FSL optional).
+- **have raw GE data from these sequences**: `preprocess/demo.ipynb`.
 
 ## Pipeline
 
@@ -16,101 +45,133 @@ Each of the four sequences keeps its own lane from generation through the scanne
 | Sequences | main (`uv sync`) | `uv run python main.py --plot` | `output/*.seq`, `output/scan_info.mat`, diagnostic plots |
 | GE export | main | `uv run python main.py --ge` | `output/*.pge` |
 | Preprocess | `.venv-preprocessing` | `.venv-preprocessing/bin/python -m preprocess.batch_preprocess <datdir> <seq> ...` | `<datdir>/recon/<seq>_preprocessed.h5` |
-| RSS | `.venv-recon` (`uv sync`, see [recon/README.md](recon/README.md#setup)) | `UV_PROJECT_ENVIRONMENT=.venv-recon uv run --extra recon python -m recon.rss <datdir> <seq>` | `<datdir>/recon/rss/` |
+| RSS (first look) | `.venv-recon` | `UV_PROJECT_ENVIRONMENT=.venv-recon uv run --extra recon python -m recon.rss <datdir> <seq>` | `<datdir>/recon/rss/` |
 | Iterative SENSE | `.venv-recon` | `UV_PROJECT_ENVIRONMENT=.venv-recon uv run --extra recon python -m recon.sense <datdir> <seq> --reg mslr --B0` | `<datdir>/recon/sense_mslr_b0/` |
-| Motion correction (+ brain mask) | main (`uv sync --extra analyze`, see [postprocess/README.md](postprocess/README.md)) | `uv run python -m postprocess --recon <datdir>/recon/sense_mslr_b0/<seq>_recon.h5 --out <datdir>/recon/sense_mslr_b0/<seq>_mc_recon.h5` | `<seq>_mc_recon.h5` (same layout as the input) + `.par` + `.json`; add `--brain-mask-from <datdir>/recon/<seq>_preprocessed.h5` to zero everything outside a deGRE-derived brain mask (`brain_mask`, `_brain_mask.nii.gz`) |
-| Activation maps | main (`uv sync --extra analyze`, see [analyze/README.md](analyze/README.md)) | `uv run python -m analyze --recon <datdir>/recon/sense_mslr_b0/<seq>_recon.h5 --tr <TR> --onsets ... --duration 20 --scales all --out <dir>` | `<dir>/<seq>_recon_{sum,scaleK}_{t,z,psc}.nii.gz` |
+| Motion correction, brain mask | main (`--extra analyze`) | `uv run python -m postprocess --recon <datdir>/recon/sense_mslr_b0/<seq>_recon.h5 --out <datdir>/recon/sense_mslr_b0/<seq>_mc_recon.h5 --brain-mask-from <datdir>/recon/<seq>_preprocessed.h5` | `<seq>_mc_recon.h5` (same layout) + `.par` + `.json` + `_brain_mask.nii.gz` |
+| Activation maps | main (`--extra analyze`) | `uv run python -m analyze --recon <datdir>/recon/sense_mslr_b0/<seq>_mc_recon.h5 --tr <volume TR> --onsets ... --duration 20 --mask <datdir>/recon/sense_mslr_b0/<seq>_mc_recon_brain_mask.nii.gz --scales all --out <dir>` | `<dir>/<seq>_mc_recon_{sum,scaleK}_{t,z,psc}.nii.gz` |
 
-Before preprocessing, put the raw ScanArchives in `<datdir>/scanarchives/` and copy that session's `scan_info.mat` to `<datdir>/seqs/<seq>/` (see [preprocess/README.md](preprocess/README.md)).
+`<datdir>` is a session folder and `<seq>` the name of one EPI run in it: [Running a scan session](#running-a-scan-session) has the layout. Each package's README has the details: [preprocess](preprocess/README.md), [recon](recon/README.md), [postprocess](postprocess/README.md), [analyze](analyze/README.md).
 
-Without a scanner, [`simulate_fmri/`](simulate_fmri/README.md) simulates the session: from `scan_info.mat` alone it writes the raw readouts of all four scans (a brain phantom with a susceptibility-derived field map, ramp sampling, readout delay and odd/even phase, coil noise, physiological noise and a known BOLD response to a visual-motor block task) into `<datdir>/scanarchives/`, which `preprocess` reads like ScanArchives, and a truth file that `python -m analyze.score` scores a reconstruction against (`.venv-simulate`; `python -m simulate_fmri.session output/scan_info.mat <datdir>`). `python -m simulate_fmri.study` repeats the experiment for ROC and test-retest reliability analyses (`simulate_fmri/analysis.py`).
-
-The diagram is generated by `docs/pipeline/make_pipeline.py`. To change it, edit `draw()` there, run `uv run python docs/pipeline/make_pipeline.py`, and commit the script and both SVGs together. `tests/test_pipeline_diagram.py` fails if the SVGs are stale or if a `.py`/`.jl` file the diagram names has been moved or deleted.
+Without a scanner, [`simulate_fmri/`](simulate_fmri/README.md) writes the raw data of all four scans from `scan_info.mat` alone (a head phantom with a field map, ghosting, physiological noise and a known task activation), in the same layout, plus a truth file that `python -m analyze.score` scores a reconstruction against.
 
 ## Getting started
 
-1. Install dependencies, managed with [uv](https://docs.astral.sh/uv/):
+1. Install [uv](https://docs.astral.sh/uv/) (it creates the environments from `uv.lock`; no conda or pip needed), clone this repo, and from its root:
    ```
    uv sync --extra test
    ```
-   Add `--extra lint` for ruff. Dependencies are listed in `pyproject.toml` and pinned in `uv.lock`; `preprocess/` and `recon/` each use their own venv (see [Architecture](#architecture)); `recon/`'s is synced from the same lockfile with `UV_PROJECT_ENVIRONMENT=.venv-recon uv sync --extra recon --extra test`.
-2. Edit `params.py`'s `load_params()` to configure the experiment. The "USER CONFIGURATION" section near the top of that function holds the basics:
+   This is the main environment, for sequences, motion correction and analysis (add `--extra analyze`). `preprocess/`, `recon/` and `simulate_fmri/` each have their own, because their dependencies conflict; the commands are in [Environments](#environments).
+2. Generate the four sequences with the default protocol:
+   ```
+   uv run python main.py --plot
+   ```
+   It prints what was built (TE, TR, the minimum they could be, scan time) and writes to `output/` (gitignored). `--ge` also exports `.pge` files (see [GE export](#executing-on-ge-scanners)).
+3. Change the protocol: edit the defaults in the signature of `load_params()` in `params.py`, or pass them, which is what the notebooks do:
+   ```python
+   from params import load_params
+   params = load_params(N=(72, 72, 48), res=3e-3, R=8, TE=25e-3, volume_tr=0.4)
+   ```
 
    | Parameter | Meaning | Default |
    |---|---|---|
    | `scanner` | Scanner hardware profile: `'GE_MR750'` or `'GE_UHP'` (see `scanners.py`) | `'GE_MR750'` |
-   | `res` | Voxel resolution `[x, y, z]`, m | `[2.4, 2.4, 2.4] mm` |
-   | `N` | Acquisition matrix size `[Nx, Ny, Nz]` (`fov = N * res`) | `[90, 90, 60]` |
-   | `TE` | Nominal echo time, s | `30 ms` |
-   | `volume_tr` | Time to acquire one full 3D volume, s. Set to the fastest the default protocol allows (per-shot min TR x `Nshots`, rounded up to the ms); re-measure after changing `TE`, `ETL`, `R`, resolution or `excitation` | `0.506 s` |
-   | `duration` | Total scan duration across all frames, s | `60 s` |
-   | `T1` | Tissue T1, s (sets the Ernst-angle flip angle) | `1.3 s` |
-   | `n_frames_discard` | Frames to discard at the start of the scan (steady-state warm-up). Sets `discard_duration = n_frames_discard * volume_tr` (s), the warm-up `EPIcal` plays as dummy (ADC-off) shots; the frames are kept in the data, `preprocess/` records the count | `0` |
-   | `ETL` | Echo train length (echoes per shot) | `54` |
-   | `custom_mask_path` | Path to your own `(ky, kz[, t])` sampling mask `.mat` file, or `None` to use `sampling_method` below (see [Using custom ky-kz-t sampling masks](#using-custom-ky-kz-t-sampling-masks)) | `None` |
-   | `R` | Acceleration factor on the `(ky, kz)` sampling pattern (ignored if `custom_mask_path` is set) | `10` |
-   | `sampling_method` | ky-kz(-t) sampling pattern: `'pd'`, `'caipi'`, `'ticaipi'`, or `'rand'` (ignored if `custom_mask_path` is set) | `'pd'` |
-   | `seed` | Sampling-mask RNG seed: an int for a reproducible mask, or `None` for a fresh one each run (ignored if `custom_mask_path` is set) | `0` |
-   | `excitation` | Fat suppression: `'fatsat'` (fat-sat pulse + crusher before the slab-selective sinc excitation) or `'water'` (binomial water excitation; see [Differences vs. MATLAB original](#differences-vs-matlab-original)). `'fatsat'` needs `volume_tr` >= 0.586 s at the default protocol | `'water'` |
-   | `epi_trajectory` | Echo-train ordering within each shot: `'laminar'` or `'radial'` (see [Trajectory computation](#trajectory-computation-libmask2epipy) below, and `demo.ipynb` for a side-by-side comparison) — always required, even with a custom mask | `'radial'` |
-   | `Ncoils` | Number of receive coil channels (for the noise prescan) | `32` |
+   | `res` | Voxel size `[x, y, z]`, m (or one number) | 2.4 mm |
+   | `N` | Matrix size `[Nx, Ny, Nz]`: readout, phase encode, partition (`fov = N * res`) | `(90, 90, 60)` |
+   | `TE` | Nominal echo time, s | 30 ms |
+   | `volume_tr` | Time to acquire one 3D volume, s. Each volume takes `Nshots` excitations, so the TR per shot is `volume_tr / Nshots`. The default is the fastest its protocol allows | 0.506 s |
+   | `duration` | Scan duration over all frames, s | 60 s |
+   | `T1` | Tissue T1, s (sets the Ernst flip angle) | 1.3 s |
+   | `n_frames_discard` | Warm-up frames. They are acquired and stay in the data (the count is recorded); drop them at reconstruction (`--frames`) or in the analysis (`--n-discard`) | 0 |
+   | `ETL` | Echo train length (echoes per shot) | 54 |
+   | `R` | Acceleration factor. `floor(Ny*Nz/R)`, the samples per frame, must be a multiple of `ETL`: `Nshots = floor(Ny*Nz/R) / ETL` | 10 |
+   | `sampling_method` | `'pd'` (Poisson disc), `'caipi'`, `'ticaipi'` or `'rand'` | `'pd'` |
+   | `seed` | Sampling-mask RNG seed, or `None` for a fresh mask each run | 0 |
+   | `custom_mask_path`, `custom_mask_key` | [Your own mask](#using-custom-ky-kz-t-sampling-masks) and its variable name; replaces `R`, `sampling_method` and `seed` | `None`, `'samp'` |
+   | `epi_trajectory` | Order of the echoes within a shot: `'radial'` or `'laminar'` (see [Trajectory computation](#trajectory-computation-libmask2epipy), and `demo.ipynb` for a comparison) | `'radial'` |
+   | `excitation` | Fat suppression: `'water'` (binomial water excitation) or `'fatsat'` (fat-sat pulse and crusher; needs `volume_tr` ≥ 0.586 s at the default protocol) | `'water'` |
+   | `Ncoils` | Receive channels of **your** coil: sets the length of the noise scan | 32 |
+   | `PNSwt` | PNS weights; `(0, 0, 0)` turns the check off, for phantoms only | `(0.8, 1, 0.7)` |
 
-   Everything below that section in `load_params()` is pre-tuned for this sequence's hardware/PNS/timing constraints (see `CLAUDE.md`) and typically doesn't need to change.
-3. Run `main.py` to generate all four sequences:
-   ```
-   uv run python main.py
-   ```
-   Or step by step:
-   ```python
-   from params import load_params
-   from sample.gen_sampling_masks import resolve_omegas
-   from sequences.ArbEPI import generate_arbepi
-   from sequences.EPIcal import generate_epical
-   from sequences.deGRE import generate_degre
-   from sequences.noise import generate_noise
+   The rest of `load_params()` (slew rates, spoiling, RF pulses, the deGRE) is tuned for the hardware and PNS limits and rarely needs changing. A different protocol can need different slew rates to stay under the PNS limit: [GE export](#executing-on-ge-scanners).
 
-   params = load_params()
-   # resolve_omegas returns params.custom_omegas when params.custom_mask_path
-   # points at your own mask (see "Using custom ky-kz-t sampling masks" below),
-   # else falls back to gen_sampling_masks.
-   omegas = resolve_omegas(params)
-   generate_arbepi(omegas, params)   # writes output/ArbEPI.seq, output/scan_info.mat
-   generate_epical(params)           # writes output/EPIcal.seq
-   generate_noise(params)            # writes output/noise.seq
-   generate_degre(params)            # writes output/deGRE.seq (dual-echo, for coil sensitivity maps + B0 field map)
-   ```
-   To scan the 20-echo, 2.4 mm monopolar multi-echo GRE instead of the dual-echo deGRE (B0, R2\* and coil maps in 267 s; `sequences/meGRE.py`), run `uv run python main.py --gre megre` or call `generate_megre(params)` in place of `generate_degre(params)`; it writes `output/meGRE.seq` and patches `scan_info.mat` the same way. Preprocessing can use just the first K of its echoes (`--gre-n-echoes K`) to find how many are needed.
+   Unreachable `TE` or `volume_tr` values are not errors: the sequence plays the minimum instead, and the summary says `WARNING` and what to set.
 
-   `generate_epical` and `generate_noise` must run after `generate_arbepi` — they load `output/scan_info.mat`. `generate_degre` can run standalone, but run it after `generate_arbepi` too: it patches its realized echo-time pair (`TE_degre`) into `scan_info.mat` when that file exists. All outputs go to `params.output_dir` (default `output/`, gitignored).
+The same steps in Python (what `main.py` does):
 
-   `demo.ipynb` runs these same steps and shows the diagnostic plots (sampling mask, PSF, radial-vs-laminar trajectory, one-TR pulse diagram, PNS) and the GE feasibility check along the way:
-   ```
-   uv run --with jupyter jupyter lab demo.ipynb
-   ```
-4. Add `--plot` to also write diagnostic plots (`mask.png`, `psf.png`, `trajectory.png`, `one_tr.png`, `PNS_one_tr.png`) via `plot/plot_last_run.py`, and/or `--ge` to also export each sequence to GE `.pge` (see [GE export](#executing-on-ge-scanners) below):
-   ```
-   uv run python main.py --plot --ge
-   ```
+```python
+from params import load_params
+from sample.gen_sampling_masks import resolve_omegas
+from sequences.ArbEPI import generate_arbepi
+from sequences.EPIcal import generate_epical
+from sequences.deGRE import generate_degre
+from sequences.noise import generate_noise
 
-There is no automated end-to-end pytest suite against MATLAB for `.seq` generation itself (no MATLAB install was available during that initial port — see `tests/` for unit tests on algorithm invariants instead, including an independent check that reads k-space back out of the assembled sequence and confirms it matches the sampling schedule). `sampling_method='caipi'` is deterministic (no RNG) and is the easiest configuration to sanity-check by hand. (The separate GE `.pge` export path below *was* validated against real MATLAB output, once a MATLAB install became available — see the GE export section and `CLAUDE.md`.)
+params = load_params()
+omegas = resolve_omegas(params)   # (Ny, Nz, Nframes) masks
+generate_arbepi(omegas, params)   # first: writes ArbEPI.seq and scan_info.mat
+generate_epical(params)           # reads scan_info.mat
+generate_noise(params)            # reads scan_info.mat
+generate_degre(params)            # last: records its echo times in scan_info.mat
+```
+
+`main.py --gre megre` (or `generate_megre(params)`) builds a 20-echo, 2.4 mm multi-echo GRE instead of the dual-echo deGRE (B0, R2\* and coil maps in 267 s; a prototype, `sequences/meGRE.py`).
+
+### Environments
+
+| Environment | For | Create with |
+|---|---|---|
+| `.venv` | sequences, GE export, plots, `postprocess/`, `analyze/` | `uv sync --extra test --extra analyze` |
+| `.venv-simulate` | `simulate_fmri/`, then `preprocess/` and `recon/` on the simulated data | `UV_PROJECT_ENVIRONMENT=.venv-simulate uv sync --extra simulate --extra preprocessing --extra recon --extra test` |
+| `.venv-recon` | `recon/` (PyTorch) | `UV_PROJECT_ENVIRONMENT=.venv-recon uv sync --extra recon --extra test` |
+| `.venv-preprocessing` | `preprocess/` on real scans (GE's GERecon, Python 3.10) | [preprocess/README.md](preprocess/README.md#setup) |
+
+`uv sync` makes an environment match exactly the extras you list, so list all of them each time, and use `uv run --extra ...` with the same ones. The B0 map also needs [`julia`](https://julialang.org/install/) on `PATH`, and once: `julia --project=preprocess/julia -e 'import Pkg; Pkg.instantiate()'`.
+
+## Running a scan session
+
+1. **Build and export**: `uv run python main.py --plot --ge`. Keep the whole `output/` folder: `scan_info.mat` holds the k-space location of every echo of *this* build, and the data cannot be reconstructed without it.
+2. **Copy the `.pge` files to the scanner**: [ge/README.md](ge/README.md).
+3. **Scan**, in one session with nothing moved and the same shim and center frequency throughout:
+
+   | Scan | What for | How often | Time (default protocol) |
+   |---|---|---|---|
+   | `EPIcal` | readout delay, odd/even (ghost) phase; also sets the receive gain | once per EPI protocol, on the subject | seconds |
+   | `noise` | coil noise covariance | once per EPI protocol | seconds |
+   | `ArbEPI` | the time series | per run | 60 s (`duration`) |
+   | `deGRE` | sensitivity maps, B0 map | once per session; its FOV covers the EPI's | 46 s |
+
+   Save the raw data as ScanArchives. The EPI's protocol, its `EPIcal` and its `noise` belong together: rebuild and rescan all three after changing the readout (resolution, matrix, slews, `ETL`).
+4. **Organize the data.** Pick a name for each EPI run, `<seq>` (any label, e.g. `run1` or `2_6x_2.4mm`), and lay the files out like this; links are fine, as in the lab's sessions, where `scanarchives/run1_epi.h5` links to `scanarchives/Series4/ScanArchive_....h5`:
+
+   ```
+   <datdir>/                            one folder per session
+     scanarchives/<seq>_noise.h5        the ScanArchive of noise.pge
+     scanarchives/<seq>_cal.h5          ... of EPIcal.pge
+     scanarchives/<seq>_epi.h5          ... of ArbEPI.pge
+     scanarchives/gre.h5                ... of deGRE.pge, shared by every <seq>
+     seqs/<seq>/scan_info.mat           from the output/ folder of that build
+   ```
+5. **Process**: the commands in [Pipeline](#pipeline), from Preprocess on.
+
+Before a human scan, check the exported sequences with your own site's procedures; the checks here predict limits, they don't replace the scanner's.
 
 ## Using custom ky-kz-t sampling masks
 
 If you already have your own `(ky, kz)` or `(ky, kz, t)` sampling pattern — designed by hand, by a collaborator's own pipeline, or by a compressed-sensing/non-Cartesian sample-selection method this repo doesn't itself implement — you can feed it straight into the pipeline instead of one of the built-in `sampling_method`s (`'pd'`, `'caipi'`, `'ticaipi'`, `'rand'`). This bypasses `gen_sampling_masks` entirely and replaces the need to specify `R`, `sampling_method`, and `seed`.
 
-1. Save your mask as a plain v5 `.mat` file (e.g. MATLAB's `save(..., '-v5')`, or `scipy.io.savemat` from Python) holding a 0/1 array under one variable, either:
-   - `(Ny, Nz)` — a single static pattern, reused for every frame, or
-   - `(Ny, Nz, Nframes)` — an already time-resolved mask, one pattern per frame/timepoint.
+1. Save your mask as a v5 `.mat` file (MATLAB's `save('my_mask.mat', 'samp', '-v5')`, or `scipy.io.savemat`) holding a 0/1 array under one variable, either:
+   - `(Ny, Nz)`: one pattern, reused for every frame, or
+   - `(Ny, Nz, Nframes)`: one pattern per frame.
 
-   `Ny`/`Nz` must match `params.py`'s `N[1]`/`N[2]`. If you provide the 3D form, its `Nframes` must match what `duration`/`volume_tr`/`n_frames_discard` compute (`round((duration + n_frames_discard * volume_tr) / volume_tr)`) — adjust one side or the other so they agree.
-2. In `params.py`'s `load_params()`, point `custom_mask_path` at that file (and `custom_mask_key` if your variable isn't named `'samp'`):
+   Axis 0 is ky, axis 1 is kz, in centered order: k-space center is index `(Ny//2, Nz//2)` counting from 0, i.e. `(Ny/2+1, Nz/2+1)` in MATLAB. (Nothing can check that for you: plot it with `demo.ipynb`'s mask cell.) `Ny`/`Nz` must match `N[1]`/`N[2]`. For the 3D form, `Nframes` must match `round((duration + n_frames_discard * volume_tr) / volume_tr)`; the error message says what to set.
+2. Pass it (or edit the defaults in `params.py`); the path is relative to where you run Python:
    ```python
-   custom_mask_path = 'my_custom_mask.mat'
-   custom_mask_key = 'samp'
+   params = load_params(custom_mask_path='my_mask.mat', custom_mask_key='samp')
    ```
+   `demo.ipynb` builds and loads one.
    `epi_trajectory` (`'laminar'` or `'radial'`) is still required either way: `mask2epi_{laminar,radial}` still partitions whatever mask you provide into `Nshots` EPI trajectories of length `ETL`, regardless of where the mask came from.
 3. Run `main.py` exactly as usual (`uv run python main.py`, optionally with `--plot`/`--ge`). `load_params()` loads and validates the mask up front — every frame must sample the same number of `(ky, kz)` locations, and that count must divide evenly by `ETL`, since `Nshots = samples_per_frame / ETL` (see `lib/mask2epi.py`'s `Nshots * ETL == n_samples` assertion) — and derives `Nshots` and an effective `R` (`Ny*Nz / samples_per_frame`, for display/`scan_info.mat` bookkeeping only, no longer a design input) from it. An invalid mask raises a `ValueError` explaining exactly what to fix before any sequence generation starts.
-4. **Re-verify PNS and the achieved TE — a custom mask changes the numbers this repo's own defaults were tuned against.** The default `blip_slew`/`ro_slew_rise`/`ro_slew_fall` in `params.py` were tuned to sit close to GE's 80% normal-mode PNS limit against this repo's own Poisson-disc masks (see `CLAUDE.md`'s "PNS finding history"); a custom mask can produce very different consecutive-sample ky/kz steps (`lib/mask2epi.py`'s `max_blip_steps`), which directly changes blip amplitude and the resulting PNS. Run `uv run python main.py --ge` (or just `check_ge_feasibility`, see [GE export](#executing-on-ge-scanners) below) and, if PNS comes back over 80%, lower `ro_slew_rise`/`ro_slew_fall`/`blip_slew` (the 2026-09-30 sweep found the default protocol readout-limited, ~1 percentage point under the line: e.g. rise/fall 150/170 measured ~1.5 points lower at an 8 µs longer echo spacing). A custom mask also changes the per-shot minimum TR, so re-check `volume_tr` too. Separately, `lib/calc_te_tr_delays.py` only *warns*, never raises, if your mask's ky/kz steps make the prescribed `TE` unreachable — it silently falls back to the minimum achievable TE, which is longer than the one you asked for — so check its printed output (or `scan_info.mat`'s `schedules[..., 2]`) after your first build with a new mask.
+4. **Check PNS, TE and TR again.** A mask with larger steps between consecutive samples needs larger blips, which raises PNS and lengthens the minimum TE and TR. The summary `generate_arbepi` prints has the achieved TE and the minimum `volume_tr`; `uv run python main.py --ge` has the PNS (see [GE export](#executing-on-ge-scanners) for what to change).
 
 Under the hood this is `sample/external_mask.py`'s `load_external_mask`/`resolve_custom_omegas`, called from `params.py`'s `load_params()` to build the full `(Ny, Nz, Nframes)` array (`params.custom_omegas`) and derive `Nshots`/`R` from it — see that field's comment in `params.py` for the details.
 
@@ -157,35 +218,43 @@ Full derivation, empirical results (bottleneck-only vs. two-pass vs. three-pass 
 
 ## Executing on GE scanners
 
-Sequences are exported to GE's `.pge` format in pure Python, with no MATLAB install or sibling-repo checkouts required:
+`.pge` files are run by the **pge2** interpreter (the Pulseq interpreter for GE from the [TOPPE](https://github.com/toppeMRI)/[PulCeq](https://github.com/HarmonizedMRI/PulCeq) projects), which has to be installed on the scanner as a research PSD. [ge/README.md](ge/README.md) says how to get a `.pge` file to run there.
+
+The export is pure Python; no MATLAB is needed:
+
+```
+uv run python main.py --ge
+```
 
 ```python
 from ge.ge_export import export_to_ge
 export_to_ge('output/ArbEPI.seq', 'output/ArbEPI', params)
 ```
 
-`export_to_ge` runs a feasibility check (hardware limits, PNS, acoustic-resonance — see below) and raises `RuntimeError` if it fails, then writes the `.pge` via `ge/seq2ceq.py` + `ge/writeceq.py`. Verified end-to-end on a small test sequence and on a full-scale default-params run (`main.py`'s output at the time): the resulting `.pge` files matched freshly-regenerated real MATLAB output (`seq2ceq`/`pge2.writeceq`) byte-for-byte for two of the four default sequences and to within a single float32 ULP on a derived header field for the other two. That validation predates the single-echo `GRE` → dual-echo `deGRE` change and has not been re-run since — see `CLAUDE.md` for the full record.
+Every sequence is first checked against the scanner's limits (`ge.ge_export.check_ge_feasibility` runs the check without writing anything), and one report line per limit is printed:
 
-**Hardware limits are keyed off the `scanner` variable set in `params.py`** (`GE_MR750` or `GE_UHP`, see `scanners.py`): `load_params()` builds `params.spec` (a `ScannerSpec`) once and derives `sys.max_grad`/`sys.max_slew` for `.seq` generation from the same instance that `ge/check.py`/`ge/writeceq.py` read directly, so they can't drift out of sync with each other. `main.py --ge` also calls `ge.ge_export.check_ge_feasibility()` on all four sequences — running the hardware/PNS/acoustics check without writing a `.pge` — *before* exporting any of them, so an infeasibility surfaces immediately instead of after several full exports. PNS is a physiological safety limit, not a hardware one — `PNSwt` (a separate `Params` field, not part of `ScannerSpec`, since it's phantom-vs-human scan context) defaults to the IEC 60601-2-33:2022-recommended `[0.8, 1.0, 0.7]`; `[0, 0, 0]` disables the PNS check entirely and is only appropriate for phantom/non-human scanning. PNS export-blocking uses a deliberately looser threshold than IEC's own "normal operating mode" line: `main.py --ge` only fails (raises `RuntimeError`) above the 100% "first controlled mode" threshold (genuinely predicted stimulation), not IEC's 80% normal-mode line — 80–100% is reported as a `WARN`, not a hard failure, since (unlike the real scanner's own interlock) a Python check has no operational consequence to blocking a `.seq` file that's still within a standard-defined, permitted mode; see `ge/check.py`'s `PNS_NORMAL_MODE_THRESHOLD`/`FeasibilityReport.ok` for the reasoning. Acoustic-resonance is checked but never blocks export — it's a `WARN` in the report, matching MATLAB's own `check_grad_acoustics.m`, which only ever calls `warning(...)`, never `error(...)`, when over threshold.
+| Check | Result |
+|---|---|
+| gradient amplitude, slew rate, B1 over the hardware limit | error, nothing exported |
+| peak PNS over 100% (IEC first-level controlled mode) | error, nothing exported |
+| peak PNS 80–100% (over normal mode) | `WARN`, still exported; **the scanner may refuse it**, or ask for confirmation |
+| acoustic resonance over its threshold | `WARN`, still exported |
 
-**Default sequences now measure under the 80% normal-mode PNS line.** `PNSwt` was `[0, 0, 0]` for most of this port's lifetime, so PNS was never actually evaluated in any `--ge` run (weight zero makes the per-channel contribution zero regardless of the real waveform); turning on the real weights (validated against MATLAB's per-instance pipeline to ~0.02 percentage points via `ge/pns.py`) revealed `EPIcal`/`ArbEPI`/`GRE` (the single-echo predecessor of `deGRE`) all at or over the limit at full hardware slew (113.2%/114.7%/100.6% on GE_UHP). The resolution is a PNS-optimized *asymmetric* EPI readout (POPE, [Huber et al. 2026](https://doi.org/10.64898/2026.07.22.739360)): the readout trapezoid's ramp-up slew is throttled (`params.ro_slew_rise`) while the ramp-down (`ro_slew_fall`) runs faster, since nerve-integration PNS models peak at the *end* of each sustained slew event. The defaults in `params.py` (rise/fall/blip 155/190/200 T/m/s, `slew_derate` 120) are the fastest found by an empirical sweep (2026-09-30, ~9000 candidates on the current default protocol) that keeps the full ArbEPI build under ~79% peak PNS: they shortened the echo spacing from 680 to 576 µs and the per-shot minimum TR by ~2.9 ms against the earlier 100/120/105 (tuned on the 240 × 240 × 45 protocol in 2026-08). Those numbers depend on the protocol; for the current build, run `main.py --ge` or see `docs/review-findings.md`'s "Current baseline" table. See `CLAUDE.md`'s PNS section for the sweep record, including why the fall/rise ratio stays mild here (the y/z blips play centered on the readout reversal, so aggressive fall/blip slews RSS-combine into a 3-channel hotspot on this whole-body gradient). `uv run python -m plot.compare_readout_pns` rebuilds the symmetric-vs-POPE comparison (two full sequences, identical nominal parameters and sampling masks) and writes per-variant and overlay PNS figures to `output/compare_pope/`. A regression test (`test_arbepi_default_params_peak_pns_under_normal_mode_limit`) guards the <80% property; PNS is scan-context-dependent, so re-check after changing scanner, mask seed, `R`/`ETL`, or resolution.
+The limits come from the `ScannerSpec` that `scanner` selects (`scanners.py`), which the sequence design uses too. PNS is predicted with GE's IEC 60601-2-33:2022 model and the weights `PNSwt`; leave those alone for human scans.
 
-**Copying to the scanner.** For internal UM fMRI lab use: `ge/coppe.py` is a Python port of `../toppe/+toppe/+utils/coppe.m` that copies a folder of `.pge` files (e.g. `output/*.pge`) to a scanner over SSH, auto-allocating an unused `pge2` entry number for each and printing the resulting filename → entry-number mapping to enter on the scanner console.
+**If PNS is too high** lower `ro_slew_rise`, `ro_slew_fall`, `blip_slew` or `slew_derate` in `params.py`. The defaults (155/190/200/120 T/m/s) were swept for the default protocol and sit about 1 point under the 80% line, so another scanner, mask, `R`, `ETL` or resolution needs a check. The readout's ramp-up is slower than its ramp-down (POPE, [Huber et al. 2026](https://doi.org/10.64898/2026.07.22.739360)), because predicted PNS peaks at the end of each slew event; `uv run python -m plot.compare_readout_pns` compares it with a symmetric readout. `CLAUDE.md` has the record of the sweeps.
 
-```
-uv run python ge/coppe.py
-```
-
-See [`ge/README.md`](ge/README.md) for usage, SSH key setup, and troubleshooting.
+The exporter was validated against MATLAB's PulCeq output: byte-identical or one float32 ULP apart on the four sequences of the time (before the dual-echo deGRE replaced the single-echo GRE).
 
 ## Architecture
 
-Only entry points (`main.py`, `demo.ipynb`) and tightly-coupled global config sit at the repo root — mirroring `../ArbEPI` having `params.m`/`main.m` directly at its repo root — everything else lives in a subpackage grouped by role:
+Entry points and global configuration sit at the repo root; everything else lives in a subpackage grouped by role:
 
 ```
 params.py                   Params dataclass + load_params() (replaces params.m)
 scanners.py                 ScannerSpec hardware profiles (GE_MR750, GE_UHP)
-main.py                     Generate all 4 sequences, mirrors ArbEPI/main.m; --plot/--ge flags
+main.py                     Generate all 4 sequences; --plot/--ge flags
+quickstart.ipynb            The whole pipeline on a small simulated scan
 demo.ipynb                  main.py step by step, with the diagnostic plots and the GE feasibility check
 sample/                     Sampling mask generators (caipi, ticaipi, pd, rand); external_mask.py
                               is a manual escape hatch for a collaborator-supplied mask, not a
@@ -244,6 +313,7 @@ recon/                        Image reconstruction (.venv-recon, uv sync), on Py
   utils.py                      I/O, operator norms, tSNR report (python -m recon.utils tsnr)
   studies.py                    One-off L sweep, benchmark and validation vs. ../mslr-recon
   demo.ipynb                    Every recon type on one real dataset
+  demo_custom.ipynb             Your own data and your own regularizer, on a synthetic dataset
 postprocess/                 Operations on recon/ output before analyze/ (main .venv, `uv sync --extra analyze`) -- see postprocess/README.md:
   motion.py                     Rigid-body motion correction: FSL MCFLIRT if found, else scipy registration; shared resampling
   brainmask.py                  Brain mask: BET on the T1-weighted deGRE, registered to the EPI mean (flirt); applied to the corrected series
@@ -255,6 +325,9 @@ analyze/                     Task activation maps from reconstructions (main .ve
   io.py                         recon .h5 (summed image, per-scale components) in, NIfTI out
   run.py, __main__.py           analyze_recon and `python -m analyze`
   compare.py                    Several reconstructions or scales: maps, time courses, spectra (`python -m analyze.compare`)
+  report.py                     Markdown report of an analysis folder: peaks, time courses, spectra, reliability
+  score.py                      A reconstruction against a known truth (`python -m analyze.score`)
+  demo.ipynb                    Motion correction to activation maps, on a synthetic series
 simulate_fmri/               Simulated scan sessions acquired with ArbEPI's schedules (.venv-simulate, uv sync)
                               -- see simulate_fmri/README.md
   session.py                    Raw readouts of all four scans for preprocess/ to read, plus the truth
@@ -280,7 +353,7 @@ Index convention: internal computation is 0-based throughout (mask2epi's `schedu
 
 `output/scan_info.mat` (kxo/kxe, schedules/parts, and a snapshot of the scan scalars `preprocess/` needs — consolidating what used to be three separate files, `samp_locs.mat`/`params.mat`/`kxoe<Nx>.mat`) is written via `hdf5storage` in MATLAB v7.3 format (HDF5-based), matching the original MATLAB code's `save(..., '-v7.3')`. `scipy.io.savemat`/`loadmat` cannot write or read v7.3 at all — use `hdf5storage.loadmat` (or `h5py` directly) to read these files from Python, not `scipy.io.loadmat`.
 
-See [../ArbEPI/README.md](../ArbEPI/README.md) for background on the sampling methods and `mask2epi_laminar`'s original (MATLAB) partitioning design — see [Trajectory computation](#trajectory-computation-libmask2epipy) above for the ordering optimization and `mask2epi_radial`, both this port's own addition with no MATLAB counterpart.
+See [ArbEPI's README](https://github.com/rextlfung/ArbEPI) for background on the sampling methods and `mask2epi_laminar`'s original (MATLAB) partitioning design — see [Trajectory computation](#trajectory-computation-libmask2epipy) above for the ordering optimization and `mask2epi_radial`, both this port's own addition with no MATLAB counterpart.
 
 `preprocess/` is a separate `pyproject.toml` optional-dependency group (`preprocessing`) with its own venv (Python 3.10, since GE's Orchestra SDK is ABI-locked to it) -- see [preprocess/README.md](preprocess/README.md) for setup, usage, outputs and design. The SDK itself is distributed as a GitHub release, accessible by request: [GEHC-External/MR-Orchestra-SDK-Python](https://github.com/GEHC-External/MR-Orchestra-SDK-Python/releases).
 
@@ -289,6 +362,8 @@ See [../ArbEPI/README.md](../ArbEPI/README.md) for background on the sampling me
 `simulate_fmri/` is a third optional-dependency group (`simulate`: SNAKE-fMRI, pinned to a GitHub commit) with its own venv, `.venv-simulate`, installed from `uv.lock` together with `preprocessing` and `recon` so a simulated session can be preprocessed, reconstructed and scored in one environment (`UV_PROJECT_ENVIRONMENT=.venv-simulate uv sync --extra simulate --extra preprocessing --extra recon --extra test`; no GERecon needed) -- see [simulate_fmri/README.md](simulate_fmri/README.md) for what it models, the measurements its sizes come from, and how it relates to `simulate_fmri/from_real.py`.
 
 ## Documentation
+
+The pipeline diagram is generated by `docs/pipeline/make_pipeline.py`: edit `draw()` there, run `uv run python docs/pipeline/make_pipeline.py`, and commit the script and both SVGs (`tests/test_pipeline_diagram.py` checks them).
 
 The documentation site (Read the Docs; configured by `.readthedocs.yaml`) is built from this README, the per-package READMEs and the docstrings: the guides are these README files themselves, and the API reference is generated by Sphinx autosummary, so it follows the code. To build it locally:
 

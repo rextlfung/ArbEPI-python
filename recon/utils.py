@@ -28,6 +28,17 @@ if TYPE_CHECKING:
     from recon.sense import ReconResult
 
 
+def read_fov(fn_pre: str) -> tuple[float, float, float]:
+    """The field of view (m, along x, y, z) of a <seq>_preprocessed.h5; it sets the voxel
+    size of the output images."""
+    if not os.path.exists(fn_pre):
+        raise FileNotFoundError(f"{fn_pre} not found (preprocess writes it)")
+    with h5py.File(fn_pre, "r") as f:
+        if "fov" not in f.attrs:
+            raise ValueError(f"{fn_pre} has no 'fov' attribute: (3,) field of view in m, x y z")
+        return tuple(f.attrs["fov"])
+
+
 def resolve_device(device: torch.device | str | None = None) -> torch.device:
     """device, or "cuda" if a GPU is available and "cpu" otherwise. Everything
     in recon/ runs on either; CPU is just much slower."""

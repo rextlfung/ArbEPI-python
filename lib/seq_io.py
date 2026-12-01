@@ -56,4 +56,10 @@ def load_blip_steps(params: Params):
     MATLAB v7.3 (HDF5), which scipy.io.loadmat cannot read, so this is
     hdf5storage. Index base doesn't matter: only consecutive-echo differences
     are used."""
-    return max_blip_steps(hdf5storage.loadmat(scan_info_path(params))['schedules'])
+    fn = scan_info_path(params)
+    if not os.path.exists(fn):
+        raise FileNotFoundError(
+            f"'{fn}' not found: run generate_arbepi(omegas, params) first, with the same "
+            "output_dir (it writes scan_info.mat, which EPIcal and noise read)."
+        )
+    return max_blip_steps(hdf5storage.loadmat(fn)['schedules'])

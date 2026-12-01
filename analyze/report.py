@@ -13,8 +13,11 @@ Noll & Eddy 1997).
 
 Reads the saved NIfTIs (*_sum_t, *_sum_z, *_sum_psc, *_mask), the reconstruction's series and the GRE in
 recon/<run>_preprocessed.h5; the full-run maps are never refit; the split-half and replicate fits are done
-here (about a minute). Run with .venv-recon:
-    python -m analyze.report [--root DIR] [--only SUBSTRING] [--force]
+here (about a minute).
+    python -m analyze.report --root DIR [--only SUBSTRING] [--force]
+
+<root>/paradigm.json is {"task_onset_s", "period_s", "n_cycles", "on_s"} (s from the start of the run), and
+--root expects analysis folders named <res>mm_<arm>_<tag>; make_report takes any folder (see its docstring).
 """
 import argparse
 import glob
@@ -35,7 +38,6 @@ from analyze.design import ExperimentParams, build_design_matrix, drift_basis
 from analyze.io import read_recon
 from simulate_fmri.analysis import alias, fit_mixed_binomial, levels
 
-ROOT = '/StorageRAID/rexfung/20261006tap'
 Q_FDR = 0.05
 TR_REPLICATES = 4  # test-retest: interleaved replicates of the run
 Z_GRID = np.array([1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0])  # thresholds of the mixed-binomial model
@@ -109,7 +111,8 @@ class Loaded:
         with h5py.File(h5) as f:
             self.pieces = json.loads(f.attrs['pieces']) if 'pieces' in f.attrs else []
         meta = json.load(open(h5[:-3] + '.json'))
-        self.first_frame = meta['first_frame'] + n_discard  # of the frames kept
+        # first_frame: where a piece of a longer run starts (absent: a whole run)
+        self.first_frame = meta.get('first_frame', 0) + n_discard  # of the frames kept
         self.tr = tr
         self.nt = self.rec.series['sum'].shape[-1]
         self.t0 = self.first_frame * tr
@@ -426,7 +429,8 @@ def make_report(analysis_dir, loaded=None, out_root=None, paradigm=None, force=F
 
     A folder named like the 20261006tap analyses (<run>_<tag>) needs only analysis_dir. Otherwise pass h5 (the
     reconstruction), gre_h5 (a preprocessed file holding degre/img_echoes), base (the file prefix of the
-    analysis folder's NIfTIs and summary) and optionally title and note (a paragraph under the title)."""
+    analysis folder's NIfTIs and summary), paradigm (the dict of <root>/paradigm.json) and optionally title and note
+    (a paragraph under the title); h5 defaults to the reconstruction the summary names."""
     from scipy import stats as st
     root = os.path.dirname(os.path.dirname(os.path.normpath(analysis_dir)))
     base_parsed = base is None
@@ -448,7 +452,7 @@ def make_report(analysis_dir, loaded=None, out_root=None, paradigm=None, force=F
     psc_map = np.asarray(nib.load(f'{analysis_dir}/{base}_sum_psc.nii.gz').dataobj, dtype=np.float32)
     brain = np.asarray(nib.load(f'{analysis_dir}/{base}_mask.nii.gz').dataobj) > 0
 
-    h5 = h5 or recon_path(root, run, tag, summ)
+    h5 = h5 or (summ['file'] if not base_parsed else recon_path(root, run, tag, summ))
     L = loaded or Loaded(h5, tr, partial(block_onsets, paradigm), paradigm)
     vox = np.asarray(summ['voxel_size_mm'], dtype=float)
     shape = z.shape
@@ -729,7 +733,7 @@ def write_index(analysis_root):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
-    ap.add_argument('--root', default=ROOT)
+    ap.add_argument('--root', required=True, help='session folder holding analysis/, recon/ and paradigm.json')
     ap.add_argument('--only', default='')
     ap.add_argument('--force', action='store_true')
     a = ap.parse_args()

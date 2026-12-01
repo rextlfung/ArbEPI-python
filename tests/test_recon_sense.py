@@ -395,3 +395,30 @@ def test_cycle_spinning_is_the_default(tmp_path, monkeypatch):
         rs._cli()
     assert [k["cycle_spin_seed"] for k in got] == [0, None, 0]
     assert all(k["strides"] == k["patch_sizes"] for k in got)
+
+
+@pytest.mark.parametrize("kw, match", [
+    (dict(reg="mslr"), "needs patch_sizes"),
+    (dict(reg="mslr", patch_sizes=[(4, 4)]), "three positive integers"),
+    (dict(reg="mslr", patch_sizes=[(4, 4, 4)], strides=[(6, 6, 6)]), "uncovered voxels"),
+    (dict(reg="none", frames=[7]), "not within"),
+])
+def test_run_sense_rejects_bad_arguments_before_reconstructing(tmp_path, kw, match):
+    _, fn_ksp, fn_smaps = _phantom_setup(tmp_path, Nt=2)
+    with pytest.raises(ValueError, match=match):
+        run_sense(fn_ksp=fn_ksp, fn_smaps=fn_smaps, device=str(DEVICE), **kw)
+
+
+@pytest.mark.parametrize("args, match", [
+    (["--reg", "wavelet-tv", "--patch", "6", "6", "6"], "--patch only applies to --reg mslr"),
+    (["--reg", "none", "--init", "x.h5"], "--init only applies to --reg mslr"),
+    (["--reg", "mslr", "--lamb-ttv", "1"], "--lamb-ttv only applies to --reg wavelet-tv"),
+    (["--reg", "none"], "not found"),
+])
+def test_command_line_rejects_inapplicable_options(tmp_path, monkeypatch, capsys, args, match):
+    from recon import sense
+
+    monkeypatch.setattr("sys.argv", ["sense", str(tmp_path), "seq", *args])
+    with pytest.raises(SystemExit):
+        sense._cli()
+    assert match in capsys.readouterr().err

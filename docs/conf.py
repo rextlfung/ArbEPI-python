@@ -41,9 +41,12 @@ nb_execution_mode = "off"
 # Sphinx only reads files under the source directory, so the demo notebooks are
 # copied next to the pages that link them (docs/_notebooks/, gitignored).
 NOTEBOOKS = {
+    "quickstart.ipynb": "quickstart.ipynb",
     "demo.ipynb": "sequence_demo.ipynb",
     "preprocess/demo.ipynb": "preprocess_demo.ipynb",
     "recon/demo.ipynb": "recon_demo.ipynb",
+    "recon/demo_custom.ipynb": "recon_custom_demo.ipynb",
+    "analyze/demo.ipynb": "analyze_demo.ipynb",
     "simulate_fmri/demo.ipynb": "simulate_fmri_demo.ipynb",
 }
 (DOCS / "_notebooks").mkdir(exist_ok=True)
@@ -83,7 +86,7 @@ autodoc_mock_imports = [
 # readme_pages.py. The prose is therefore never a second copy.
 from readme_pages import Pages  # noqa: E402
 
-_pages = Pages(ROOT, DOCS)
+_pages = Pages(ROOT, DOCS, {src: f"_notebooks/{dst}" for src, dst in NOTEBOOKS.items()})
 
 
 def _expand(app, docname, source):
@@ -114,7 +117,6 @@ exclude_patterns = [
     "_build",
     "Thumbs.db",
     ".DS_Store",
-    "pipeline/make_pipeline.py",
     "review-findings.md",
     "TODO.md",
 ]

@@ -287,6 +287,12 @@ def _copy_scan_info(src: str, dst: str, n_frames: int) -> None:
     """Copy scan_info.mat, keeping only the first n_frames frames of the
     per-frame arrays (hdf5storage stores them axis-reversed)."""
     os.makedirs(os.path.dirname(dst), exist_ok=True)
+    if os.path.exists(dst) and os.path.samefile(src, dst):  # generated into the session folder
+        with h5py.File(src, 'r') as f:
+            if f['schedules'].shape[-1] != n_frames:
+                raise ValueError(f'{src} is the session\'s own scan_info.mat: simulating only '
+                                 f'{n_frames} frames would truncate it; use a copy elsewhere')
+        return
     shutil.copyfile(src, dst)
     with h5py.File(dst, 'r+') as f:
         sched = f['schedules']

@@ -132,6 +132,19 @@ class SeqPaths:
     output: str
 
 
+def check_inputs(cfg: PreprocessConfig, paths: SeqPaths) -> None:
+    """Raise FileNotFoundError naming every missing input file of one sequence (the
+    noise scan is optional), before any work starts."""
+    needed = [paths.scan_info, cfg.fn_gre, paths.cal, paths.epi]
+    missing = [p for p in needed if not os.path.exists(p)]
+    if missing:
+        raise FileNotFoundError(
+            'missing input files:\n  ' + '\n  '.join(missing)
+            + f"\nThe layout for seqname '{paths.seqname}' is in preprocess/README.md, \"Inputs\"; "
+            'scan_info.mat is the output/scan_info.mat of the build that was scanned.'
+        )
+
+
 def set_seq_paths(cfg: PreprocessConfig, seqname: str) -> SeqPaths:
     scanarchives = os.path.join(cfg.datdir, 'scanarchives')
     return SeqPaths(
@@ -832,6 +845,7 @@ def write_output(
             f.create_dataset('cc_evals', data=cc_info['cc_evals'].astype(np.float32))
         f.attrs['seqname'] = paths.seqname
         f.attrs['fov'] = np.asarray(sp.fov)
+        f.attrs['volume_tr'] = sp.volume_tr
         f.attrs['fov_degre'] = np.asarray(sp.fov_degre)
         f.attrs['t_ref_s'] = utils.nominal_te_s(paths.scan_info, sp.ETL)
         if sp.TE_degre is not None:
@@ -866,6 +880,7 @@ def preprocess(cfg: PreprocessConfig, seqname: str, a: np.ndarray | None = None)
     """Run the whole pipeline for one sequence; returns the output path.
     `a` overrides the odd/even phase estimate (tests, validation)."""
     paths = set_seq_paths(cfg, seqname)
+    check_inputs(cfg, paths)
     sp = load_seq_params(paths.scan_info)
     print(f'=== {seqname} ===')
     grid_epi(cfg, paths, a)

@@ -7,7 +7,7 @@ and transformed together.
     UV_PROJECT_ENVIRONMENT=.venv-recon uv run --extra recon python -m recon.rss <datdir> <seqname> [--device cpu]
 
 Reads <datdir>/recon/<seqname>_preprocessed.h5 and writes
-<datdir>/recon/rss/<seqname>_recon.{nii.gz,json}.
+<datdir>/recon/rss/<seqname>_recon.{h5,nii.gz,json}.
 """
 
 import argparse
@@ -19,7 +19,7 @@ import numpy as np
 import torch
 
 from preprocess.utils import save_recon_nifti
-from recon.utils import iter_frames, resolve_device
+from recon.utils import iter_frames, read_fov, resolve_device
 
 
 def rss(ksp: torch.Tensor) -> torch.Tensor:
@@ -58,8 +58,7 @@ def run_rss(fn_ksp: str, device: str | None = None, max_batch_bytes: float = 4e9
 def main(datdir: str, seqname: str, device: str | None = None) -> str:
     recon_dir = os.path.join(datdir, "recon")
     fn_pre = os.path.join(recon_dir, f"{seqname}_preprocessed.h5")
-    with h5py.File(fn_pre, "r") as f:
-        fov = tuple(f.attrs["fov"])
+    fov = read_fov(fn_pre)
     t_start = time.time()
     img = run_rss(fn_pre, device)
     runtime_s = time.time() - t_start
@@ -67,7 +66,9 @@ def main(datdir: str, seqname: str, device: str | None = None) -> str:
     os.makedirs(out_dir, exist_ok=True)
     fn_out = os.path.join(out_dir, f"{seqname}_recon")
     save_recon_nifti(fn_out, img, fov=fov, seqname=seqname, runtime_s=runtime_s)
-    print(f"Wrote {fn_out}.nii.gz + .json ({runtime_s:.1f}s)")
+    with h5py.File(fn_out + ".h5", "w") as f:  # the layout analyze/ and postprocess/ read
+        f.create_dataset("X_recon", data=img, chunks=img.shape[:3] + (1,))
+    print(f"Wrote {fn_out}.h5 + .nii.gz + .json ({runtime_s:.1f}s)")
     return fn_out
 
 
