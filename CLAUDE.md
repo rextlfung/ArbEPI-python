@@ -1119,8 +1119,13 @@ aliasing, forced `GC.gc()`/`CUDA.reclaim()`); it is kept instead of
 mirtorch's own `POGM`, which has no FPGM/PGM variants and different
 restart/stopping rules.
 
-**Cycle spinning** (`--cycle-spin`, `MultiScaleLowRank(cycle_spin_seed=...)`,
-2026-10-16, user request): each prox rolls every local scale by a random shift
+**Cycle spinning** (`MultiScaleLowRank(cycle_spin_seed=...)`, 2026-10-16, user request;
+on by default with non-overlapping patches since 2026-12-01, user decision,
+`--no-cycle-spin` / `cycle_spin_seed=None` for a fixed grid): one shift per
+iteration, as in BART's `randshift` and Saucedo et al. (IEEE TMI, locally low
+rank with random patch shifts), not several averaged. The convergence proof
+(Kamilov et al., IEEE SPL 2014) needs a step shrinking as 1/sqrt(iteration); ours
+is constant. Each prox rolls every local scale by a random shift
 in `[0, stride)` per axis, thresholds a non-overlapping grid and rolls back
 (`shifted_patchSVST`), instead of averaging overlapping patches. Motivation,
 measured on 20261006tap run A, all 660 frames, B0, one local scale, PGM, 3
@@ -1132,8 +1137,8 @@ FPGM 38 GB at 6^3 stride 6); the patch step scales as patches x (m n^2), so
 iteration in 57 min, stride 5 took 1377 s/iteration (27.8 GB) and a
 non-overlapping grid is projected at about 6 min. The penalty changes every
 call, so it is not one objective: `last_cost` and the cost trace are of the
-call's own grid, early stopping and POGM's restart do not apply (use PGM or
-FPGM with `--conv-tol 0`), and the periodic roll lets patches wrap across the
+call's own grid, early stopping and POGM's restart are not guaranteed meaningful (PGM
+with `--conv-tol 0` is the conservative choice), and the periodic roll lets patches wrap across the
 FOV edge. Not checked: that it matches true overlap in image quality. `--init`
 (`run_sense(fn_init=)`) starts `--reg mslr` from an earlier recon's `X` to run more
 iterations; for PGM that is exactly the longer run (`test_run_sense_init_continues_a_pgm_run_exactly`).

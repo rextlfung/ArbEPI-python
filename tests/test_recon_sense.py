@@ -7,8 +7,8 @@ for that), just confirmation the full pipeline (operators + mslr + solvers
 + I/O) is wired together correctly.
 """
 
-
 import json
+import os
 
 import h5py
 import numpy as np
@@ -354,7 +354,8 @@ def test_run_sense_init_continues_a_pgm_run_exactly(tmp_path):
     Nx, Ny, Nz, Nc, Nt = 12, 12, 8, 4, 3
     fn_ksp, fn_smaps = _write_synthetic_dataset(tmp_path, Nx, Ny, Nz, Nc, Nt, R=3.0)
     kw = dict(fn_ksp=fn_ksp, fn_smaps=fn_smaps, patch_sizes=[(4, 4, 4)], strides=[(4, 4, 4)],
-              sigma1A=1.0, device=DEVICE, mom="pgm", conv_tol=0.0, lambda_global=0.05)
+              sigma1A=1.0, device=DEVICE, mom="pgm", conv_tol=0.0, lambda_global=0.05,
+              cycle_spin_seed=None)
     whole = run_sense(niters=15, **kw)
     first = run_sense(niters=10, **kw)
     fn_init = str(tmp_path / "first.h5")
@@ -368,3 +369,29 @@ def test_run_sense_init_continues_a_pgm_run_exactly(tmp_path):
         with h5py.File(fn_init, "w") as f:
             f["X"] = first.X.cpu().numpy()[..., :2, :]
         run_sense(niters=1, fn_init=fn_init, **kw)
+
+
+def test_cycle_spinning_is_the_default(tmp_path, monkeypatch):
+    """run_sense and the CLI shift the (non-overlapping) patch grid unless told not to."""
+    import sys
+
+    import recon.sense as rs
+
+    fn_ksp, fn_smaps = _write_synthetic_dataset(tmp_path, 12, 12, 8, 4, 3, R=3.0)
+    kw = dict(fn_ksp=fn_ksp, fn_smaps=fn_smaps, patch_sizes=[(4, 4, 4)], strides=[(4, 4, 4)],
+              sigma1A=1.0, device=DEVICE, mom="pgm", conv_tol=0.0, lambda_global=0.05, niters=4)
+    default, seeded = run_sense(**kw), run_sense(**kw, cycle_spin_seed=0)
+    fixed = run_sense(**kw, cycle_spin_seed=None)
+    assert torch.equal(default.X_recon, seeded.X_recon)
+    assert not torch.equal(default.X_recon, fixed.X_recon)
+    assert default.meta["cycle_spin_seed"] == 0
+
+    os.makedirs(tmp_path / "recon")
+    os.link(fn_ksp, tmp_path / "recon" / "s_preprocessed.h5")
+    got = []
+    monkeypatch.setattr(rs, "main", lambda *a, **k: got.append(k))
+    for extra in ([], ["--no-cycle-spin"], ["--patch", "4", "4", "4"]):
+        monkeypatch.setattr(sys, "argv", ["sense", str(tmp_path), "s", "--reg", "mslr", *extra])
+        rs._cli()
+    assert [k["cycle_spin_seed"] for k in got] == [0, None, 0]
+    assert all(k["strides"] == k["patch_sizes"] for k in got)
