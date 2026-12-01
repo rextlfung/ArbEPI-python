@@ -25,34 +25,34 @@ explaining the disposition.
 migrated here unchanged in substance -- only the pass-by-pass narrative
 framing ("re-confirmed this pass", baseline deltas per pass, etc.) was
 trimmed, since this file tracks current status rather than a chronological
-log. Every migrated item was re-verified against the tree at `8baadb1`
-(this file's origin commit) before migration: `git diff 25457b8 HEAD
+log. Every migrated item was re-verified against the tree at `da32cfc`
+(this file's origin commit) before migration: `git diff db66ee2 HEAD
 --stat` shows only CLAUDE.md itself changed since the last source commit
-(`f00e2ee`), so every still-open item's cited code is exactly as
+(`8f0936a`), so every still-open item's cited code is exactly as
 described below. Items 103+ are new findings from the review pass that
-created this file (2026-09-03, against `8baadb1`). Items 107-118 are new
-findings from a later pass (2026-09-04, against `119a6e9`) that also
+created this file (2026-09-03, against `da32cfc`). Items 107-118 are new
+findings from a later pass (2026-09-04, against `b16098b`) that also
 re-verified every item above still marked `[x]`: all 106 were confirmed
 still resolved against the current tree (no source file changed between
-`8baadb1` and `119a6e9` except CLAUDE.md's own doc cleanup and one
-docs-plus-11-line-comment addition, `119a6e9`), so nothing needed
+`da32cfc` and `b16098b` except CLAUDE.md's own doc cleanup and one
+docs-plus-11-line-comment addition, `b16098b`), so nothing needed
 reopening. Items 119-124 are new findings from a later pass (2026-09-05,
-against `0d6d821`) that also re-verified every item 107-118 against the
-current tree: no source file changed between `119a6e9` and `0d6d821`
+against `1870671`) that also re-verified every item 107-118 against the
+current tree: no source file changed between `b16098b` and `1870671`
 except this doc itself, so all twelve were confirmed still open exactly
 as described (none needed closing). Items 125-130 are new findings from
-a later pass (2026-09-06, against `bbd8266`) that also re-verified every
+a later pass (2026-09-06, against `fb48c22`) that also re-verified every
 item 107-124 against the current tree: no source file changed between
-`0d6d821` and `bbd8266` except this doc itself, so all eighteen were
+`1870671` and `fb48c22` except this doc itself, so all eighteen were
 confirmed still open exactly as described (none needed closing). Items
 131-135 are new findings from a later pass (2026-09-07, against
-`639345e`) that also re-verified every item 107-130 against the current
-tree: no source file changed between `bbd8266` and `639345e` except this
+`30ea2c7`) that also re-verified every item 107-130 against the current
+tree: no source file changed between `fb48c22` and `30ea2c7` except this
 doc itself, so all twenty-four were confirmed still open exactly as
 described (none needed closing). Items 136-145 are new findings from a
-later pass (2026-09-08, against `3930358`) that also re-verified every
-item 107-135 against the current tree: `git diff 639345e HEAD --stat`
-shows only this doc itself changed between `639345e` and `3930358`
+later pass (2026-09-08, against `6915245`) that also re-verified every
+item 107-135 against the current tree: `git diff 30ea2c7 HEAD --stat`
+shows only this doc itself changed between `30ea2c7` and `6915245`
 (items 131-135 were added in that span, doc-only), so all thirty-five
 were confirmed still open exactly as described (none needed closing).
 This pass split the review across six parallel subagents (`ge/`;
@@ -64,8 +64,8 @@ re-verified against the live tree (not just trusted from the subagent's
 report) before being recorded here, including a from-scratch
 reproduction of item 136's sampling bug and item 137's trigger-detection
 bug. Items 147-159 are new findings from a later pass (2026-09-09,
-against `eab904b`) that also re-verified every item 107-146 against the
-current tree: `git diff 3930358 HEAD --stat` shows `CLAUDE.md`,
+against `b369ba7`) that also re-verified every item 107-146 against the
+current tree: `git diff 6915245 HEAD --stat` shows `CLAUDE.md`,
 `README.md`, `main.py`, `params.py`, `plot/plotting.py`,
 `sample/caipi_sample.py`, `sample/external_mask.py`,
 `sample/gen_sampling_masks.py`, and several test files changed in that
@@ -85,9 +85,9 @@ finding below was independently re-verified against the live tree (not
 just trusted from the subagent's report) before being recorded here,
 including a from-scratch reproduction of item 147's `caipi_sample`
 regression and item 150's `noise.py` timing shortfall. Items 160-165 are
-new findings from a later pass (2026-09-10, against `dac8252`) that also
+new findings from a later pass (2026-09-10, against `a393863`) that also
 re-verified every item 107-145 against the current tree: `git diff
-eab904b HEAD --stat` shows `ge/read_pge.py`, `ge/seq2ceq.py`, `params.py`,
+b369ba7 HEAD --stat` shows `ge/read_pge.py`, `ge/seq2ceq.py`, `params.py`,
 `plot/compare_readout_pns.py`, `plot/plotting.py`,
 `preprocessing/gre_diagnostics.py`, `preprocessing/run_b0map.py`,
 `sample/caipi_sample.py`, `sample/ticaipi_sample.py`, `scanners.py`,
@@ -119,9 +119,9 @@ the rest (several test-coverage-gap candidates that overlapped existing
 items, and one low-confidence/unmeasured hypothesis about
 `run_b0_recon.py` rebuilding its encoding operator twice) were judged
 either duplicates or not solid enough to record. Items 166-168 are new
-findings from a later pass (2026-09-11, against `046ef61`) that also
+findings from a later pass (2026-09-11, against `772e40d`) that also
 re-verified the state of the tree since the previous pass: `git diff
-dac8252 HEAD --stat` shows only `docs/review-findings.md` (items 160-165,
+a393863 HEAD --stat` shows only `docs/review-findings.md` (items 160-165,
 added by the previous pass) and one new test,
 `tests/test_arbepi_kx_oversamples_when_nyquist_rate_exceeds_max_grad`
 (`tests/test_trajectory_matches_schedule.py`, a pure regression-test
@@ -144,8 +144,8 @@ subagent (a latent `gz_ss.delay` negative-delay risk, item 168) was kept
 despite being "not live today" -- the same disposition as items 45/107's
 sibling 122 -- since it's a real, reproducible code gap with no test or
 guard, not a stylistic nitpick. Items 169-180 are new findings from a
-later pass (2026-09-12, against `ecb8f2f`) that also re-verified every
-item 107-168 against the current tree: `git diff 046ef61 HEAD --stat`
+later pass (2026-09-12, against `0510ce8`) that also re-verified every
+item 107-168 against the current tree: `git diff 772e40d HEAD --stat`
 shows `ge/coppe.py`, `lib/make_spoilers.py`, `lib/mask2epi.py`,
 `params.py`, `preprocessing/config.py`, `preprocessing/preprocess.py`,
 `preprocessing/smaps.py`, `sequences/ArbEPI.py`, `sequences/EPIcal.py`,
@@ -173,9 +173,9 @@ step, not by a subagent, after a fresh `main.py --ge` build surfaced a new
 `calc_te_tr_delays` warning no prior baseline had reported; confirmed by
 reproducing `max_blip_steps` with `_golden_angle_flip_start` forced off
 (37) vs. on (39) against the same seed-0 schedules. Items 181-187 are new
-findings from a later pass (2026-09-13, against `5e263f3`) that also
+findings from a later pass (2026-09-13, against `91ddd31`) that also
 re-verified the state of the tree since the previous pass: `git diff
-ecb8f2f HEAD --stat` shows only `docs/review-findings.md` itself changed
+0510ce8 HEAD --stat` shows only `docs/review-findings.md` itself changed
 in that span (items 169-180, added by the previous pass) -- the source
 tree is byte-for-byte identical to what that pass reviewed, confirmed
 again by a fresh `uv run ruff check .` (29 errors, all `E501`), `uv run
@@ -198,9 +198,9 @@ citation: one of its supporting sub-claims ("no test file... imports
 `plot.plotting` at all") went stale after `tests/test_plotting.py` was
 added for items 127/149, though that item's substantive finding -- none of
 the actual plotting *functions* are tested -- remains fully open. Item 188
-is a new finding from a later pass (2026-09-14, against `a6759be`) that
+is a new finding from a later pass (2026-09-14, against `fc300a0`) that
 also re-verified every item 107-187 against the current tree: `git diff
-5e263f3 HEAD --stat` shows only `docs/review-findings.md` itself changed in
+91ddd31 HEAD --stat` shows only `docs/review-findings.md` itself changed in
 that span (items 181-187, added by the previous pass) -- the source tree is
 byte-for-byte identical to what that pass reviewed, confirmed again by a
 fresh `uv run ruff check .` (29 errors, all `E501`), `uv run pytest` (143
@@ -237,8 +237,8 @@ re-reported as newly measured -- this is a correction to an existing item,
 not a new finding, so it isn't separately numbered. Item 110 also needed a
 one-line citation update (write site shifted from `:413` to `:414`).
 Items 189-191 are new findings from a later pass (2026-09-15, against
-`b701489`) that also re-verified every item 107-188 against the current
-tree: `git diff a6759be HEAD --stat` shows `preprocessing/config.py`,
+`255bdf8`) that also re-verified every item 107-188 against the current
+tree: `git diff fc300a0 HEAD --stat` shows `preprocessing/config.py`,
 `preprocessing/julia/b0map.jl`, `preprocessing/preprocess.py`,
 `preprocessing/run_b0map.py`, `preprocessing/run_cg_sense.py`,
 `preprocessing/run_recon_sigpy.py`, `preprocessing/smaps.py` (heavily
@@ -281,8 +281,8 @@ spoiler off-by-one, a `calc_te_tr_delays` missing term, missing
 not new). Every finding below was independently re-verified against the
 live tree (not just trusted from either subagent's report) before being
 recorded. Items 196-202 are new findings from a later pass (2026-09-16,
-against `de3d535`) that also re-verified every item 107-195 against the
-current tree: `git diff b701489 HEAD --stat` shows `CLAUDE.md`,
+against `4e23f9a`) that also re-verified every item 107-195 against the
+current tree: `git diff 255bdf8 HEAD --stat` shows `CLAUDE.md`,
 `lib/readout_from_params.py`, `main.py`, `params.py`, two brand-new files
 (`preprocessing/lowres_calib_recon.py`, `preprocessing/r2star_map.py`),
 `recon/operators_b0.py`, `recon/reconstruct.py`, `recon/run_b0_recon.py`,
@@ -295,7 +295,7 @@ alongside this doc itself (items 193-195, added in the same commit range
 as the code fixes they close). Items 119, 124, 133, 135, 138, 140, 163,
 164, and 167 needed citation-only updates (line numbers shifted by these
 changes, substance unchanged in every case); item 136's mechanism (b) is
-now resolved (closed as 136(b), fixed by `8efa7dd`'s seed-rejection fix)
+now resolved (closed as 136(b), fixed by `fa9078d`'s seed-rejection fix)
 while mechanism (a) remains open/unconfirmed as 136(a); item 169 was
 closed as no longer live -- not a code fix, but the default-protocol
 switch to a much smaller matrix means today's shipped default no longer
@@ -315,9 +315,9 @@ as items 196-202 below; the `recon/` subagent's pass over the rewritten
 B0/R2* code found it consistent with CLAUDE.md's documented sign
 convention and end-to-end parameter threading, so no new findings were
 recorded there despite the size of that rewrite. Items 204-212 are new
-findings from a later, automated pass (2026-09-17, against `ad2fdc4`) that
+findings from a later, automated pass (2026-09-17, against `e5f58a2`) that
 also re-verified every item 107-203 against the current tree: `git diff
-27fcac5 HEAD --stat` shows `CLAUDE.md`, `preprocessing/gre_diagnostics.py`,
+14b03e5 HEAD --stat` shows `CLAUDE.md`, `preprocessing/gre_diagnostics.py`,
 `preprocessing/grid_resize.py`, `preprocessing/preprocess.py`,
 `preprocessing/run_b0map.py`, `preprocessing/smaps.py` (substantially
 rewritten again -- `load_smaps` now derives compressed smaps by projecting
@@ -330,7 +330,7 @@ of two independent calibrations), a brand-new file (`recon/cg_sense_b0.py`,
 span, alongside this doc itself (items 196-202, added in the prior commit).
 `ge/`, `lib/`, `sequences/`, `sample/`, `plot/`, `params.py`,
 `main.py`, and `scanners.py` are confirmed byte-identical to the tree the
-previous pass reviewed (`git diff de3d535 HEAD --stat -- ge/ lib/
+previous pass reviewed (`git diff 4e23f9a HEAD --stat -- ge/ lib/
 sequences/ params.py main.py scanners.py` produces no output), so every
 item citing only those files needed no re-verification beyond a
 representative spot check. This pass split its budget across four parallel
@@ -359,8 +359,8 @@ line drift. `uv run ruff check .` now reports **32 errors** (31 `E501` + 1
 new `I001`), up from 29 (all `E501`) -- entirely attributable to the new
 `recon/cg_sense_b0.py` (unsorted imports plus two new over-length lines),
 not a regression anywhere else in the tree. Items 214-217 are new findings
-from a later, automated pass (2026-09-18, against `33d44a4`) that also
-re-verified every item 107-213 against the current tree: `git diff ad2fdc4
+from a later, automated pass (2026-09-18, against `aefe126`) that also
+re-verified every item 107-213 against the current tree: `git diff e5f58a2
 HEAD --stat` shows `preprocessing/r2star_map.py`, five new/changed files
 under `recon/` (`hdf5_chunked_io.py`, `lowres_calib_recon.py`,
 `lowres_calib_recon_b0.py`, `lowres_calib_recon_b0complex.py`,
@@ -368,15 +368,15 @@ under `recon/` (`hdf5_chunked_io.py`, `lowres_calib_recon.py`,
 (`tests/test_recon_hdf5_chunked_io.py`) changed in that span -- a
 memory-blowup fix for the calibration-region reconstructions (crop during
 the HDF5 read instead of after, closed in this backlog as item 213, added
-directly by commit `1adc368` rather than an automated pass) plus a
+directly by commit `dbb3e87` rather than an automated pass) plus a
 B0-corrected and a complex-field (phase + magnitude / T2*) variant of the
 low-res calibration reconstruction and a temporal-stability diagnostic
 comparing them, alongside this doc itself (items 204-212, added in the
-prior commit, and items 200/211/213, added directly by commit `1adc368`
+prior commit, and items 200/211/213, added directly by commit `dbb3e87`
 outside the automated-pass process -- see that commit for item 213's full
 writeup). `ge/`, `lib/`, `sequences/`, `sample/`, `plot/`, `params.py`,
 `main.py`, and `scanners.py` are confirmed byte-identical to the tree the
-previous pass reviewed (`git diff ad2fdc4 HEAD --stat -- ge/ lib/
+previous pass reviewed (`git diff e5f58a2 HEAD --stat -- ge/ lib/
 sequences/ sample/ plot/ params.py main.py scanners.py` produces no
 output), so every item citing only those files needed no re-verification
 beyond a representative spot check, and the whole-sequence feasibility
@@ -387,7 +387,7 @@ re-verifying `recon/`'s own already-open items against the diff (items
 by item 213's `_load_array`/`_load_chunked` consolidation into the new
 `recon/hdf5_chunked_io.py`; item 201 closed as resolved -- the file it
 flagged as absent-without-a-qualifier now genuinely exists, added by this
-same span's `33d44a4`; item 202 broadened to cover three more new,
+same span's `aefe126`; item 202 broadened to cover three more new,
 zero-test-coverage siblings) and hunting for new findings in the new/
 changed code, rather than a full four-subagent sweep (the diff was small
 and concentrated entirely in `recon/`, unlike every prior pass). Four
@@ -408,7 +408,7 @@ re-normalization inconsistency between `lowres_calib_recon.py` and its two
 new B0-corrected siblings).
 
 Items 220-221 are new findings from a later pass (2026-09-19, against
-`d515cd0`) that also re-verified all 80 items open at the start of this
+`ddb962a`) that also re-verified all 80 items open at the start of this
 pass (107-135, 137-142, 144, 160-167, 170-175, 178-192, 196-199, 202,
 205-212, 216-219) against the current tree, via five parallel agents (three
 covering disjoint slices of the 80 open items, two hunting for new findings
@@ -438,8 +438,8 @@ span) were each individually re-verified against their write-ups and found
 fully correct, with no gaps or partial fixes.
 
 Item 222 is a new finding from a later, automated pass (2026-09-20, against
-`d620951`). No source file changed between `d515cd0` and `d620951` -- the
-only commit in between is `d620951` itself, this doc's own previous
+`30aa40e`). No source file changed between `ddb962a` and `30aa40e` -- the
+only commit in between is `30aa40e` itself, this doc's own previous
 automated-pass commit -- so this pass's re-verification of every item open
 at its start (107-135, 137-142, 144, 160-167, 170-175, 178-192, 196-199,
 202, 205-212, 214-221) rested on the fact that the code they describe is
@@ -468,9 +468,9 @@ noise band as the previous pass (see below) -- consistent with no code
 having changed since the last pass.
 
 Item 223 is a new finding from a later, automated pass (2026-09-21, against
-`e04d9aa`). `git diff d620951 HEAD --stat` shows only `docs/review-
+`b89cc43`). `git diff 30aa40e HEAD --stat` shows only `docs/review-
 findings.md` itself changed since the previous pass (item 222's own
-addition) -- no production source file has changed since `d620951`, so
+addition) -- no production source file has changed since `30aa40e`, so
 this pass's re-verification rested on the same "byte-for-byte unchanged"
 basis the previous pass documented, not a fresh line-by-line re-read of
 every open item. Four parallel subagents ran with the full four-way scope
@@ -516,9 +516,9 @@ noise band as the previous pass (see below) -- consistent with no code
 having changed since the last pass.
 
 Items 224-230 are new findings from a later, automated pass (2026-09-22,
-against `6921c8c`). `git diff e04d9aa HEAD --stat` shows a large span this
+against `9eaee07`). `git diff b89cc43 HEAD --stat` shows a large span this
 time: `recon/` was restructured from 25 files down to 7 flat modules
-(commits `56b6ee3`..`a790d81` -- `reconstruct.py` renamed to `mslr.py`
+(commits `581d220`..`df31c63` -- `reconstruct.py` renamed to `mslr.py`
 and absorbed `solvers.py`/`lowrank.py`/`save_result.py`; `operators_b0.py`
 merged into `operators.py`; `sigpy_b0.py`+`sigpy_recon.py` merged into
 `L1-wavelet_TV_B0_SENSE.py`; `run_b0_recon.py`+`run_mslr_local.py`+
@@ -528,7 +528,7 @@ merged into `operators.py`; `sigpy_b0.py`+`sigpy_recon.py` merged into
 `validate_against_mslr.py` merged into `analysis.py`; `recon_frames.py`/
 `run_rss.py`/`run_cg_sense.py`/`run_recon_sigpy.py`/`recon_sigpy.py`
 deleted outright, not merged), plus a smaller `preprocessing/epi_gridding.py`
-absolute-scale fix (commit `645c9c3`) and minor changes to `cg_sense.py`/
+absolute-scale fix (commit `a1567ff`) and minor changes to `cg_sense.py`/
 `gre_diagnostics.py`/`grid_resize.py`/`nifti_io.py`/`oephase.py`/
 `preprocess.py`/`r2star_map.py`/`run_b0map.py`/`smaps.py`, alongside
 substantial `CLAUDE.md`/`README.md` rewrites documenting the restructuring
@@ -556,7 +556,7 @@ Of the ~90 open items touched, four were closed as superseded (128, 132,
 167, 182 -- all solely about `recon/recon_frames.py`, deleted outright in
 the consolidation with no successor) and three as resolved (207, 208, 215
 -- all documentation gaps the consolidation's own doc rewrite happened to
-fix); item 205 was narrowed rather than closed (commit `5ba6fc5` fixed
+fix); item 205 was narrowed rather than closed (commit `ffcb97a` fixed
 its `load_smaps()`/`run_b0map()` half, `preprocess.py`'s STEP 3 half
 remains open); item 91 (previously closed) was found to have silently
 regressed when `recon/run_rss.py` was deleted out from under its fix, and
@@ -579,8 +579,8 @@ the `recon` extra's new `sigpy` dependency (228); three straggler
 unqualified references to files the consolidation deleted (229); and a
 test-coverage gap for `load_smaps()`'s new `zero_pad_z` parameter (230).
 Items 231-246 are new findings from a later pass (2026-09-23, against
-`100056a`) that also re-verified every item 107-230 against the current
-tree: `git diff 6921c8c HEAD --stat` shows only this doc itself changed in
+`8826101`) that also re-verified every item 107-230 against the current
+tree: `git diff 9eaee07 HEAD --stat` shows only this doc itself changed in
 that span (items 224-230 were added there), so every still-open item's
 cited code is exactly as described -- none needed reopening or
 substance changes, beyond the two closures below. This pass split the
@@ -626,10 +626,10 @@ paragraph (its old fix direction, "import the shared `_ift3` from
 documents as deleted -- corrected in place to point at a real current
 fix direction rather than a self-contradiction; item 199 itself stays
 open). Items 247-250 are new findings from a later pass (2026-09-24,
-against `3ab2854`): `git diff 6921c8c HEAD --stat` shows only this doc
+against `66a6c4d`): `git diff 9eaee07 HEAD --stat` shows only this doc
 itself changed since the previous pass's source snapshot (items 231-246
 were added there, doc-only) -- no source file in the repo has changed at
-all since `6921c8c`, so every still-open item's citations were already
+all since `9eaee07`, so every still-open item's citations were already
 confirmed accurate as of the previous pass and did not need re-checking
 line by line this pass; this pass's budget instead went entirely to
 hunting for new findings, split across the same four parallel subagents
@@ -655,11 +655,11 @@ flag its two siblings both have); and a conciseness/dead-code finding in
 the tree since its former caller was deleted by the `recon/`
 consolidation). No items needed closing this pass.
 
-## Current baseline (2026-09-28, against `fc86045` plus that day's comment/test-only edits)
+## Current baseline (2026-09-28, against `fb87a39` plus that day's comment/test-only edits)
 
 Everything below was re-measured directly on 2026-09-28; nothing is carried
 forward from an earlier pass. The previous baseline (2026-09-24, against
-`3ab2854`) is in git history.
+`66a6c4d`) is in git history.
 
 - `uv run ruff check .` (after `uv sync --extra test --extra lint`): **19
   errors, all `E501`** (down from 48; the `recon/`/`preprocess/`
@@ -736,14 +736,14 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   cross-product is a faithful port of `../ArbEPI/lib/check_grad_acoustics.m`'s
   identical loop structure, already documented with a comment in
   `ge/acoustics.py`. No code change.
-- [x] **13.** Resolved by `1ebb2bb`: `sequences/noise.py` now captures
+- [x] **13.** Resolved by `30f7873`: `sequences/noise.py` now captures
   `sys.adc_dead_time` before zeroing `sys_seq`'s copy, so `pad_duration`
   adds the real dead time instead of always adding zero.
-- [x] **36.** Resolved by `1ebb2bb`: `sequences/deGRE.py`'s `tr_min` now
+- [x] **36.** Resolved by `30f7873`: `sequences/deGRE.py`'s `tr_min` now
   takes `max()` over `gx_pre`/`gy_pre`/`gz_pre` and over
   `gx_spoil`/`gy_pre`/`gz_pre`, instead of charging the prephase/spoiler
   blocks only their x-axis gradient's duration.
-- [x] **37.** Resolved by `1ebb2bb`: `sequences/deGRE.py`'s `te_min` now
+- [x] **37.** Resolved by `30f7873`: `sequences/deGRE.py`'s `te_min` now
   uses the same `max(calc_duration(rf), calc_duration(gz_ss)) - (rf.delay
   + pp.calc_rf_center(rf)[0])` formula `lib/calc_te_tr_delays.py` uses,
   instead of the RF block's midpoint. Item 62 (ΔTE export precision) is a
@@ -759,21 +759,21 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   estimate the item guessed). Verified: peak PNS now measures 79.84%
   (frame 10), exactly matching CLAUDE.md's/this doc's recorded worst-frame
   number, and the test still passes under the 80% limit.
-- [x] **39.** Resolved by `1ebb2bb`: `resize_to_epi_grid` now raises
+- [x] **39.** Resolved by `30f7873`: `resize_to_epi_grid` now raises
   (`np.allclose(fov_src[:2], fov[:2], rtol=1e-6, atol=1e-6)`) on an x/y FOV
   mismatch, matching the existing z check's strictness.
-- [x] **40.** Resolved by `1ebb2bb`: `preprocess()` now opens `mf` and
+- [x] **40.** Resolved by `30f7873`: `preprocess()` now opens `mf` and
   calls `resume_start_frame(...)` inside the `try/finally`, so a short
   archive's `StopIteration` during resume both closes the handle and gets
   converted to the friendly `RuntimeError`.
-- [x] **41.** Resolved by `1ebb2bb`: `smaps.load_smaps` now compares the
+- [x] **41.** Resolved by `30f7873`: `smaps.load_smaps` now compares the
   cached `Nvcoils` attr against the current `<seqname>_gre.h5`'s
   `ksp_gre.shape[-1]` before trusting the smaps cache, re-estimating on
   mismatch (falls back to trusting the cache only if the GRE file isn't
   available to check against).
-- [x] **42.** Resolved by `1ebb2bb`: `recon_frames.py` now wraps
+- [x] **42.** Resolved by `30f7873`: `recon_frames.py` now wraps
   `min(cfg.Nframes, nframes_avail)` in `int()`.
-- [x] **43.** Resolved by `1ebb2bb`: `lib/trap4ge.py` now sets
+- [x] **43.** Resolved by `30f7873`: `lib/trap4ge.py` now sets
   `gout.flat_area = gout.amplitude * gout.flat_time` after rescaling,
   alongside the existing `gout.area` update. Also resolves item 71's
   prerequisite for reverting item 17's `crt`.
@@ -806,7 +806,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   (accurate today). Matches pypulseq's own `calc_pns.py` sampling
   convention, so not a plain bug either. Revisit if a future ramp design
   ever approaches the 1-2 raster range. No code change.
-- [x] **61.** Resolved by `1ebb2bb`: `sequences/deGRE.py` now calls
+- [x] **61.** Resolved by `30f7873`: `sequences/deGRE.py` now calls
   `seq.set_definition('FOV', params.fov_degre)`. Confirmed in a fresh
   build: `output/deGRE.seq`'s `[DEFINITIONS]` now reads `FOV 0.216 0.216
   0.042`, matching the sequence's actual encoding.
@@ -836,7 +836,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   combinations diverge, and the new method is always at least as close to
   the prescribed ΔTE, provably within half a raster step vs. the old
   method's up-to-a-full-raster-step worst case).
-- [x] **63.** Partially resolved by `1ebb2bb`: `lib/make_readout_grads.py`'s
+- [x] **63.** Partially resolved by `30f7873`: `lib/make_readout_grads.py`'s
   comment now states what actually happens (blips can start up to 2
   samples before the ADC window closes) instead of the opposite. The
   functional rounding itself is unchanged (still `round`, not `floor`) --
@@ -855,7 +855,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   provably equivalent to the MATLAB original there (`n1 + ZF_FAC*n1` is
   always even) -- not touched. See item 91 for the still-open
   `gre_diagnostics.py` copy of this same function.
-- [x] **74.** Resolved by `1ebb2bb`: `recon/run_b0_recon.py`'s
+- [x] **74.** Resolved by `30f7873`: `recon/run_b0_recon.py`'s
   `_load_omega` now reads the authoritative `omegas` dataset directly via
   `h5py` (mirroring `reconstruct._load_omega`'s non-fallback path),
   falling back to the coil-0 `!= 0` derivation (with a printed warning)
@@ -873,7 +873,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   their existing `(K,L)` tensor, an identity gather that reproduces the
   old behavior exactly. Later confirmed with the real `torch`/`mirtorch`
   extras: all 32 `tests/test_recon_*.py` cases pass.
-- [x] **76.** Resolved by `1ebb2bb`: `operators_b0.py`'s
+- [x] **76.** Resolved by `30f7873`: `operators_b0.py`'s
   `estimate_spectral_norm` now delegates to `recon/solvers.py`'s
   `poweriter(A.apply, A.adjoint, x0, niter=niter, tol=tol)` (defaults
   changed from a fixed `niter=30` to `niter=200, tol=1e-6`, matching
@@ -886,38 +886,38 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   and explains background dominates by sheer count instead. Also added
   the equal-width-range note (`b0.amin()`/`amax()` over the whole volume
   is what makes an asymmetric in-object range expensive in bins).
-- [x] **78.** Resolved by `1ebb2bb`: `gre_diagnostics.py` now raises a
+- [x] **78.** Resolved by `30f7873`: `gre_diagnostics.py` now raises a
   clear `ValueError` naming the cause (pre-dual-echo cache) when
   `TE_degre` is missing from the GRE cache's attrs, and asserts
   `n_echoes == 2` before the echo2/ratio panels that assumed it -- instead
   of a bare `KeyError`/`IndexError`.
-- [x] **93.** Resolved by `1ebb2bb`: `run_recon`'s `sigma1A` now defaults
+- [x] **93.** Resolved by `30f7873`: `run_recon`'s `sigma1A` now defaults
   to `None`; when `None` and `fn_b0map` is set, it's measured
   automatically via `estimate_spectral_norm` on the operator actually
   built. Calling without `fn_b0map` and without `sigma1A` now raises a
   clear `ValueError` instead of silently needing a value with no
   auto-estimate path. `run_b0_recon.py`'s own pre-measured `sigma1A` is
   still passed explicitly, so its behavior is unchanged.
-- [x] **96.** Resolved by `1ebb2bb`: `plot/plotting.py`'s `plot_psf`
+- [x] **96.** Resolved by `30f7873`: `plot/plotting.py`'s `plot_psf`
   now computes `np.fft.fftshift(np.fft.ifft2(np.fft.ifftshift(omega)))`.
   Verified: for an all-ones `(240, 45)` mask the PSF magnitude now peaks
   at exactly `(Ny//2, Nz//2) = (120, 22)`, matching the analytic delta.
-- [x] **97.** Resolved by `1ebb2bb`: `ge/seq2ceq.py` now seeds each
+- [x] **97.** Resolved by `30f7873`: `ge/seq2ceq.py` now seeds each
   `Segment`'s `Emax_n` from its own first row (`row0`) at construction
   time, instead of leaving it at the dataclass's cross-segment default of
   `1` for a segment whose energy never exceeds the initial `Emax_val=0.0`.
-- [x] **98.** Resolved by `1ebb2bb`: the same `nBlocksInSegment` bounds
+- [x] **98.** Resolved by `30f7873`: the same `nBlocksInSegment` bounds
   guard the consistency-check loop already had is now applied to the
   other three block-walking loops in `ge/seq2ceq.py` (variable-delay
   detection, loop-table construction, gradient-heating) -- each `break`s
   before reading past the final, possibly-truncated segment instance.
   Verified: full test suite (`uv run pytest`) still passes, including
   `test_seq2ceq.py`'s whole-sequence smoke tests.
-- [x] **99.** Resolved by `1ebb2bb`: `cg_sense.py`'s mask is now RSS
+- [x] **99.** Resolved by `30f7873`: `cg_sense.py`'s mask is now RSS
   across all coils (`np.sqrt(np.sum(np.abs(kdata_zf) ** 2, axis=coil_dim,
   keepdims=True)) > 0`), matching `recon_sigpy.py`'s `sp.rss(...) > 0`
   approach, instead of a single coil's exact-zero check.
-- [x] **103.** Resolved by `1ebb2bb`: `ticaipi_sample` now raises a
+- [x] **103.** Resolved by `30f7873`: `ticaipi_sample` now raises a
   `ValueError` when `Ny % Ry != 0 or Nz % Rz != 0`, naming the offending
   `(Ny,Nz)`/`(Ry,Rz)`/`R`, instead of silently double-sampling/missing
   locations. Verified against the item's own measured repro:
@@ -928,7 +928,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   pass a per-frame `shift_offset` (the item's other option, which would
   make the guarantee hold generally) -- raising is the smaller, safer
   change and this repo's own shipped config never hits it.
-- [x] **104.** Resolved by `1ebb2bb`: `ge/blocks.py`'s `_compare_gradients`
+- [x] **104.** Resolved by `30f7873`: `ge/blocks.py`'s `_compare_gradients`
   non-trap branch now also checks `g1.delay == g2.delay`, matching the
   trap branch. Verified: full test suite still passes, including
   `test_seq2ceq.py`'s whole-sequence smoke tests over `ArbEPI.seq`/
@@ -1011,7 +1011,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   Resolved 2026-10-09 (backlog sweep): moot -- the cited code was removed or rewritten by the later `preprocess/`/`recon/` restructures.
 - [x] **109. `recon/analysis.py`'s `benchmark` subcommand crashes on its own
   documented usage -- stale `Nx`-expanded `echo_times` shape left behind by
-  item 90.** [measured; citation updated 2026-09-22 against `6921c8c` --
+  item 90.** [measured; citation updated 2026-09-22 against `9eaee07` --
   `recon/benchmark_b0_cost.py` merged into `recon/analysis.py`'s
   `benchmark` subcommand in the `recon/` 25-modules-to-7 consolidation;
   substance fully unchanged, re-confirmed live] `_build_inputs()`
@@ -1040,7 +1040,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   Resolved 2026-10-09 (backlog sweep): fixed in the current tree, with a regression test where the item called for one.
 - [x] **110. `preprocessing/preprocess.py`'s `n_frames_discard` is
   computed and written but has no reader anywhere in the repo.** [verify;
-  citation updated 2026-09-22 against `6921c8c` -- the "no reader" file
+  citation updated 2026-09-22 against `9eaee07` -- the "no reader" file
   list is stale: `recon_frames.py`/`run_rss.py`/`run_cg_sense.py`/
   `run_recon_sigpy.py` were all deleted outright (not moved) in the
   `recon/` 25-modules-to-7 consolidation; re-grepped `n_frames_discard`
@@ -1048,11 +1048,11 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   `run_recon.py`, `L1-wavelet_TV_B0_SENSE.py`, `lowres_calib.py`,
   `analysis.py`, `hdf5_chunked_io.py`) -- still zero hits, so the
   underlying finding is unchanged, only the list of files that don't read
-  it needs updating; citation updated 2026-09-17 against `ad2fdc4` -- write site shifted again
+  it needs updating; citation updated 2026-09-17 against `e5f58a2` -- write site shifted again
   from `:416` to `:450` (unrelated `smaps.py`/`preprocess.py` edits added
   lines above it; substance unchanged); citation updated 2026-09-15 against
-  `b701489` -- the write site shifted
-  from `:414` to `:416` after `b701489` added `compression='gzip',
+  `255bdf8` -- the write site shifted
+  from `:414` to `:416` after `255bdf8` added `compression='gzip',
   compression_opts=4` (2 lines) to the `ksp_epi_zf` dataset creation just
   above it; substance unchanged] `preprocess.py:274`
   computes `NframesDiscard =
@@ -1078,7 +1078,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
 - [x] **119. `lib/mask2epi.py`'s `mask2epi_radial` crashes with `ETL=1`
   (`.max()` on a zero-size array), while `mask2epi_laminar` handles the
   same input fine.** [measured; citation updated 2026-09-16 against
-  `de3d535` -- write site shifted from `:1126-1128` to `:1186-1188`,
+  `4e23f9a` -- write site shifted from `:1126-1128` to `:1186-1188`,
   substance and crash unchanged, re-reproduced directly this pass] The
   pass-3 uncrossing-cleanup step's "achieved worst-case step" computation
   (`mask2epi.py:1186-1188`) is:
@@ -1348,7 +1348,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   actually consume `patch_sizes[k]`) silently clip each axis to the image
   dimension first -- so a "whole-volume" scale declared at or above the
   image size gets the wrong weight.** [measured; citation updated
-  2026-09-22 against `6921c8c` -- `reconstruct.py` renamed to
+  2026-09-22 against `9eaee07` -- `reconstruct.py` renamed to
   `recon/mslr.py`, which also absorbed `recon/lowrank.py`'s patch code, in
   the `recon/` 25-modules-to-7 consolidation; `_reg_weights` now
   `recon/mslr.py:329-341` (still unclamped), `img2patches`/`patches2img`
@@ -1390,10 +1390,10 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   least one axis, asserting `_reg_weights`'s implied `p_k` matches what
   `patchSVST` actually used.
   Resolved 2026-10-09 (backlog sweep): fixed in the current tree, with a regression test where the item called for one.
-- [x] **132.** Superseded, 2026-09-22 against `6921c8c`: `recon/recon_frames.py`
+- [x] **132.** Superseded, 2026-09-22 against `9eaee07`: `recon/recon_frames.py`
   (and its `_recon_one_frame`/`recon_frames()` batch loop this item was
   entirely about) was deleted outright, not merged, in the `recon/`
-  25-modules-to-7 consolidation (commits `56b6ee3`..`a790d81`) -- it was
+  25-modules-to-7 consolidation (commits `581d220`..`df31c63`) -- it was
   one of the sigpy-only RSS/CG-SENSE/plain-L1-wavelet+TV sanity-check
   drivers CLAUDE.md's `recon/` section now documents as removed. No
   successor module in current `recon/` (`mslr.py`, `operators.py`,
@@ -1401,12 +1401,12 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   `analysis.py`, `hdf5_chunked_io.py`) reimplements an equivalent
   per-frame batch loop with the same unnamed-failure message, so there is
   nothing left to fix.
-- [x] **136(b).** Resolved by `8efa7dd` ("redefine calibration region as a
+- [x] **136(b).** Resolved by `fa9078d` ("redefine calibration region as a
   per-axis kmax-fraction rectangle"): `_poisson_disc_core_jit`'s initial
   active point is now rejection-sampled against `calib_mask`
   (`pd_sample.py:170-184`, module docstring "point 4"), eliminating the
   seed-stall described in mechanism (b) below. Re-verified 2026-09-16
-  against `de3d535`: 200 seeds at a ~13%-area calibration region and 200
+  against `4e23f9a`: 200 seeds at a ~13%-area calibration region and 200
   more at `calib_frac=0.3`/`Ny=240,Nz=45,R=9` gave **0 stalls**, where the
   pre-fix code would have stalled a substantial fraction of the time. The
   calibration region's *shape* changed from ellipse to rectangle in the
@@ -1416,7 +1416,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   unguarded against `crop_corner=True`'s ellipse -- now directly confirmed
   reachable via instrumented reproduction, at small (not production-scale)
   grids.** [measured -- upgraded from `[verify]`/unconfirmed 2026-09-17
-  against `ad2fdc4`, after a third reproduction attempt succeeded where two
+  against `e5f58a2`, after a third reproduction attempt succeeded where two
   prior passes failed] Originally two distinct, compounding mechanisms were
   reported under one item number; mechanism (b) above is fixed, this
   sub-item (a) is now a confirmed, mechanism-traced code-level bug, just
@@ -1512,14 +1512,14 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   quantifiable off-by-one against this repo's 0-based indexing
   convention, already flagged in an inline comment but untracked in this
   backlog.** [measured, low severity; re-verified/updated 2026-09-12
-  against `ecb8f2f` -- the buggy formula, its cause, and its severity are
-  unchanged, but the surrounding code was rewritten by commit `8448ff3`
+  against `0510ce8` -- the buggy formula, its cause, and its severity are
+  unchanged, but the surrounding code was rewritten by commit `420653a`
   ("Vary gradient spoiler per shot, switch RF phase increment to 115.4
   deg", introducing `params.py`'s `spoil_cycles_min`/`max`), so the quoted
   code/numbers/citation below replace the now-stale originals, and the
   "(and identically EPIcal.py's)" claim in
   this item's own title was wrong even before that rewrite and is
-  corrected below; citation re-updated 2026-09-16 against `de3d535` --
+  corrected below; citation re-updated 2026-09-16 against `4e23f9a` --
   shifted from `:276-284` to `:281-289`, substance unchanged]
   `sequences/ArbEPI.py:281-289`:
   ```python
@@ -1551,7 +1551,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
 
   **Framing correction**: the previous "ends at ky = -deltak[1] instead of
   0" description is now stale -- that was accurate when the y-axis
-  spoiler was a pure rewind-to-center term (pre-`8448ff3`:
+  spoiler was a pure rewind-to-center term (pre-`420653a`:
   `pp.scale_grad(gy_spoil, -((y_locs[-1]+1-Ny/2)*deltak[1])/gy_spoil.area)`,
   no additive spoiling). Post-rewrite, y legitimately carries its own
   per-shot-randomized spoiling moment (`y_scale * gy_spoil.area`) on top
@@ -1604,7 +1604,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
 - [x] **139. `preprocessing/config.py`'s `load_seq_params` reads
   `scan_info.mat` via a bare `h5py.File`, not `matio.read_mat`,
   contradicting `matio.py`'s own unconditional stated rule.** [verify,
-  not live today; citation updated 2026-09-15 against `b701489` --
+  not live today; citation updated 2026-09-15 against `255bdf8` --
   `config.py`'s `threshold_mask` field was renamed to `crop` with a 9-line
   docstring expansion above `load_seq_params`, shifting it from
   `config.py:169-200` (body `:177-199`) to `config.py:178-209` (body
@@ -1726,7 +1726,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   rather than silently returning a non-dividing pair) instead of picking
   purely by closest FOV-weighted log-ratio. At the shipped default
   `(240, 45, 9)`, the restricted search returns `(3, 3)` -- same as the
-  pre-`eab904b` behavior -- so the crash is gone; the docstring's worked
+  pre-`b369ba7` behavior -- so the crash is gone; the docstring's worked
   example was rewritten to `(240, 60, 4) -> (4, 1)`, which does survive
   the restriction and still demonstrates non-square reweighting. Updated
   `tests/test_caipi_sample.py`'s affected cases accordingly and added
@@ -1771,7 +1771,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
 - [x] **166. `plot/compare_readout_pns.py`'s `_overlay_figure` centers its
   "gx zoom" panel ~8ms (about 7.5 echo spacings) away from the actual
   nominal-TE echo, because it mixes two different time origins.** [measured;
-  citation updated 2026-09-19 against `d515cd0` -- `compare_readout_pns.py`'s
+  citation updated 2026-09-19 against `ddb962a` -- `compare_readout_pns.py`'s
   own citations (`:68`,`:81`,`:92`) confirmed still exactly accurate; the
   supporting `sequences/ArbEPI.py` line refs shifted again, from
   `:222-227`/`:236` to `:228-233`/`:242` (item 138's post-readout spoiler
@@ -1814,10 +1814,10 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   `_build` and use `t_c = t_excitation0 + te_realized` in
   `_overlay_figure`.
   Resolved 2026-10-09 (backlog sweep): fixed; `_build` records the absolute RF start (`seq.calculate_kspace()[2][0]`) and `_overlay_figure` centers on `t_excitation0 + te_realized`. Re-ran the script: both variants' gx now cross zero at t = 0.
-- [x] **167.** Superseded, 2026-09-22 against `6921c8c`: `recon/recon_frames.py`
+- [x] **167.** Superseded, 2026-09-22 against `9eaee07`: `recon/recon_frames.py`
   and `recon/run_rss.py` (the two files this item is entirely about) were
   both deleted outright in the `recon/` 25-modules-to-7 consolidation
-  (commits `56b6ee3`..`a790d81`) -- the sigpy-only RSS driver and its
+  (commits `581d220`..`df31c63`) -- the sigpy-only RSS driver and its
   shared per-frame loop no longer exist anywhere in the tree. No current
   `recon/` module (`mslr.py`, `operators.py`, `run_recon.py`,
   `L1-wavelet_TV_B0_SENSE.py`, `lowres_calib.py`, `analysis.py`) calls
@@ -1873,10 +1873,10 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   `seq.check_timing()`. Verified the assert doesn't fire at the shipped
   default `crt=4e-6` (full test suite: 154 passed, 17 skipped; fresh
   `main.py --ge` build succeeds with all four sequences `OK`).
-- [x] **169.** Closed as no longer live 2026-09-16 (against `de3d535`) --
+- [x] **169.** Closed as no longer live 2026-09-16 (against `4e23f9a`) --
   not a code fix, a config change. `params.py`'s default protocol was
   switched from the old 240x240x45/R=9/TE=34.9ms config to "ABCD"
-  (2.4mm iso, 90x90x60, R=6, TE=30ms, commit `0b9c25f`), and under the new
+  (2.4mm iso, 90x90x60, R=6, TE=30ms, commit `946aeeb`), and under the new
   defaults a fresh `main.py --ge` build prints no `calc_te_tr_delays`
   TE-feasibility warning at all -- confirmed directly this pass (full
   build, all four sequences `OK`, no warning in the log). Re-measured the
@@ -1896,7 +1896,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   prescribed `TE` in the (now-superseded) shipped default config -- the
   realized TE was silently ~0.2 ms later than documented, not the "min TE
   34.86 ms" CLAUDE.md's PNS finding history cites. [measured, was live in
-  the shipped default config at the time] Commit `a20da01` ("distribute radial echo-train
+  the shipped default config at the time] Commit `b18266c` ("distribute radial echo-train
   starts via golden angle") added `lib/mask2epi.py`'s
   `_golden_angle_flip_start` helper, which flips which physical end of
   each shot's spoke becomes schedule index 0 ("before") based on a
@@ -1913,7 +1913,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   repo's real seed-0 default-params schedule (`load_params()`,
   `resolve_omegas`, `mask2epi_radial` per frame): `max_blip_steps` with
   `_golden_angle_flip_start` forced to always return `False` (reproducing
-  the pre-`a20da01` start-selection behavior) gives `max_ky_step=37`, vs.
+  the pre-`b18266c` start-selection behavior) gives `max_ky_step=37`, vs.
   **`max_ky_step=39`** with the flip active (current code) -- `max_kz_step`
   unchanged at 8 either way. This 2-sample increase in the worst-case blip
   widens the readout's required blip-turnaround area, which increases
@@ -1961,7 +1961,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   while that block now actually plays `gx_spoil`/`gy_spoil`/`gz_spoil`
   together -- undercounts `min_tr` under anisotropic resolution.**
   [measured, not live at the shipped isotropic default, live and
-  quantified under anisotropic `res`] Commit `7af04d4` ("Add gy to fat-sat
+  quantified under anisotropic `res`] Commit `6237867` ("Add gy to fat-sat
   crusher, cancel gx readout residual in spoiler") changed
   `sequences/ArbEPI.py`'s (and `EPIcal.py`'s) fat-sat crusher block to play
   all three spoiler axes together:
@@ -2021,12 +2021,12 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   anisotropic-resolution regression case (could share test infrastructure
   with item 142's suggested anisotropic-`res` test for `make_spoilers.py`).
   Resolved 2026-10-09 (backlog sweep): fixed; `min_tr`'s fat-sat crusher term now includes `gy_spoil`. Default protocol (water, isotropic) unchanged; with item 142's shared spoiler duration the omission is unreachable anyway.
-- [x] **171. `ge/coppe.py`'s hop-2 SSH-failure fix (commit `3de4d58`) was
+- [x] **171. `ge/coppe.py`'s hop-2 SSH-failure fix (commit `928157a`) was
   applied to only 1 of 7 ssh/scp invocations in the file, leaving the
   identical silent-failure mode live on every other hop.** [measured code
   state; the underlying failure mode was previously verified live by this
   same commit's own investigation, not independently re-triggered here;
-  citation updated 2026-09-29 against `fd7b106` -- line numbers below
+  citation updated 2026-09-29 against `87f9323` -- line numbers below
   shifted ~10 lines, and hop-2's `BatchMode=yes`/`PreferredAuthentications=
   publickey` has since been replaced by an Okta askpass (see item 173);
   the `-q` finding itself is unchanged]
@@ -2069,7 +2069,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   gradient object, not the one actually played -- if `crt` ever diverges from
   `grad_raster_time`, the readout's first sample lands inside the gx ramp
   instead of on the flat top.** [measured; citation updated 2026-09-19
-  against `d515cd0` -- line numbers below drifted by ~22 lines (the
+  against `ddb962a` -- line numbers below drifted by ~22 lines (the
   `gxtmp`/`adc` block from `:112-119` to `:134-141`, the `gx` block from
   `:122-129` to `:144-151`, `params.py`'s `crt=4e-6` comment from `:287`
   to `:290`); substance unchanged] `deGRE.py:134-141`:
@@ -2118,7 +2118,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   `generate_degre` at a non-default `crt` (e.g. `20e-6`) asserting
   `adc.delay == gx.delay + gx.rise_time`.
   Resolved 2026-10-09 (backlog sweep): fixed in the current tree, with a regression test where the item called for one.
-- [x] **182.** Superseded, 2026-09-22 against `6921c8c`: `recon/recon_frames.py`
+- [x] **182.** Superseded, 2026-09-22 against `9eaee07`: `recon/recon_frames.py`
   (the file this item's `use_parfor=True`/`ProcessPoolExecutor.map()`
   eager-drain finding is entirely about) was deleted outright in the
   `recon/` 25-modules-to-7 consolidation. No current `recon/` module
@@ -2165,7 +2165,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
 - [x] **184. `recon/mslr.py`'s `img2patches`/`patches2img` silently zero
   out real image voxels whenever `stride_size > patch_size` on an axis --
   unvalidated, and untested in that regime.** [measured; citation updated
-  2026-09-22 against `6921c8c` -- `recon/lowrank.py` merged into
+  2026-09-22 against `9eaee07` -- `recon/lowrank.py` merged into
   `recon/mslr.py` in the `recon/` 25-modules-to-7 consolidation
   (`_patch_starts` now `:823`, `img2patches` now `:828-845`, `patches2img`
   now `:848-870`+, call sites now `:541,550`); substance fully unchanged]
@@ -2212,9 +2212,9 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   strip calibration-region cells at a high enough `calib_frac`, directly
   contradicting the function's own docstring claim that `calib_mask` cells
   are always fully sampled.** [measured; found 2026-09-16 against
-  `de3d535`] The calibration region changed from a centered ellipse
+  `4e23f9a`] The calibration region changed from a centered ellipse
   (`rho <= rho_calib`, always inscribed within the full-grid unit ellipse)
-  to a centered *rectangle* (`8efa7dd`, `_calib_mask_rect`). `pd_sample`'s
+  to a centered *rectangle* (`fa9078d`, `_calib_mask_rect`). `pd_sample`'s
   docstring still claims the rectangle's corners "are still forced fully
   sampled via `calib_mask` directly" even under `crop_corner`, but
   `crop_corner=True`'s post-hoc step (`mask = mask * (rho <= 1)`) uses the
@@ -2229,7 +2229,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   the shipped default (`pd_calib_frac=0.2`, `R=6` gives `side_frac~=0.18`),
   so this is "not live today" in the same class as items 45/122/168/136(a)
   -- but it's a real, freshly-introduced regression from the
-  ellipse-to-rectangle change in `8efa7dd` (the old elliptical calib
+  ellipse-to-rectangle change in `fa9078d` (the old elliptical calib
   region was mathematically immune to this, since every ellipse point
   already satisfies `rho <= rho_calib <= 0.999 < 1`). Fix direction:
   either exclude `calib_mask` cells from the `crop_corner` multiply
@@ -2242,7 +2242,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
 - [x] **197. `lib/readout_from_params.py`'s `find_min_feasible_dwell`
   catches a bare `AssertionError`, silently masking unrelated,
   dwell-independent geometry bugs behind a misleading "no feasible dwell"
-  error.** [measured; found 2026-09-16 against `de3d535`]
+  error.** [measured; found 2026-09-16 against `4e23f9a`]
   `make_readout_grads` raises `AssertionError` for at least two
   structurally different reasons: (1) the dwell-dependent "triangular
   lobe" case `find_min_feasible_dwell`'s search is meant to route around,
@@ -2271,8 +2271,8 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   losing the odd-axis complex-value warning its own source carries --
   but only `lowres_calib_recon.py`'s copy is a live risk, not both, as
   originally claimed (narrowed 2026-09-17).** [measured; narrowed
-  2026-09-17 against `ad2fdc4`; citation updated again 2026-09-18 against
-  `33d44a4` -- item 213's memory-fix rewrite (new `recon/hdf5_chunked_io.py`
+  2026-09-17 against `e5f58a2`; citation updated again 2026-09-18 against
+  `aefe126` -- item 213's memory-fix rewrite (new `recon/hdf5_chunked_io.py`
   import, `_recon_one`/`lowres_calib_recon()` reordered to crop during the
   HDF5 read) shifted `_ift3` from `recon/lowres_calib_recon.py:86-88` to
   `:87-89` (one import line added above it), and its
@@ -2293,7 +2293,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   (`lowres_calib_recon.py`, live risk) plus a sixth, lower-severity
   documentation-only occurrence (`r2star_map.py`, inert but still worth
   deduplicating for consistency). **Citation updated 2026-09-22 against
-  `6921c8c`, and a real regression uncovered**: `recon/lowres_calib_recon.py`
+  `9eaee07`, and a real regression uncovered**: `recon/lowres_calib_recon.py`
   merged into `recon/lowres_calib.py` in the `recon/` 25-modules-to-7
   consolidation; its bare, undocumented `_ift3` copy is now at
   `recon/lowres_calib.py:310-312` (still no docstring, live-complex-consumer
@@ -2351,8 +2351,8 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
 - [x] **205. `preprocessing/preprocess.py`'s STEP 3 never forwards item
   203's `zero_pad_z` parameter -- narrowed 2026-09-22, `load_smaps()`'s
   own half of this gap is now fixed.** [measured; **partially resolved by
-  commit `5ba6fc5`** ("preprocessing/smaps.py: add zero_pad_z param to
-  load_smaps"), confirmed 2026-09-22 against `6921c8c`: `load_smaps()`
+  commit `ffcb97a`** ("preprocessing/smaps.py: add zero_pad_z param to
+  load_smaps"), confirmed 2026-09-22 against `9eaee07`: `load_smaps()`
   (`smaps.py:395`) now takes `zero_pad_z: bool = False` and threads it
   into its EPI-grid `process_smaps` call (`smaps.py:575-577`);
   `run_b0map.py:102` now forwards its own `zero_pad_z` parameter into
@@ -2364,7 +2364,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   that dataset would still crash `preprocess()` outright (no surrounding
   try/except). No regression test was added for the new `load_smaps`
   forwarding either -- see item 230 below. Original finding text
-  preserved below for context; found 2026-09-17 against `ad2fdc4`] Item 203 (closed) added an
+  preserved below for context; found 2026-09-17 against `e5f58a2`] Item 203 (closed) added an
   opt-in `zero_pad_z: bool` parameter to `preprocessing/grid_resize.py`'s
   `resize_to_epi_grid`, and `preprocessing/smaps.py`'s `process_smaps`
   forwards it correctly through both of its own `resize_to_epi_grid` calls
@@ -2419,12 +2419,12 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   by code tracing plus an existing passing test; a live standalone
   reproduction of this exact mechanism could not be completed this pass due
   to heavy concurrent CPU contention in the review container, see below;
-  citation updated 2026-09-22 against `6921c8c` -- line drift only,
+  citation updated 2026-09-22 against `9eaee07` -- line drift only,
   substance fully unchanged: the "opportunistic upgrade" comment block
   drifted `:483-494`->`:498-509`, the cache-validity guard drifted
   `:495-502`->`:510-517`; `preprocess.py:319-350,352-388` citations
   unchanged; STEP 3 still writes no `Ncoils` attr, so the double-ESPIRiT
-  behavior is unchanged; found 2026-09-17 against `ad2fdc4`] `smaps.py`'s new `Ncoils`-based
+  behavior is unchanged; found 2026-09-17 against `e5f58a2`] `smaps.py`'s new `Ncoils`-based
   cache-invalidation logic (`smaps.py:498-509`) is commented as "a one-time
   opportunistic upgrade... costs one extra ESPIRiT run exactly once per
   acquisition, the first time `load_smaps` runs after its GRE cache gains
@@ -2466,13 +2466,13 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   `r2star` onto the EPI grid but never re-apply the resized mask afterward
   -- unlike the identical, already-fixed case in `smaps.py`'s
   `process_smaps`.** [measured; citation updated 2026-09-22 against
-  `6921c8c` -- line drift only, substance fully reconfirmed live and
+  `9eaee07` -- line drift only, substance fully reconfirmed live and
   unchanged: `run_b0map.py`'s resize block drifted `:140-147`->`:139-146`,
   write block `:158-161`->`:157-160`; `r2star_map.py:131-134` unchanged;
   `smaps.py:281,319-320` (the analogous, already-fixed re-mask) unchanged
   exactly; `recon/operators.py` (formerly `recon/operators_b0.py`) still
   applies no masking of its own; `tests/test_preprocessing_run_b0map.py:207-247`
-  citation unchanged; found 2026-09-20 against `d620951`]
+  citation unchanged; found 2026-09-20 against `30aa40e`]
   `preprocessing/run_b0map.py:139-146` builds the EPI-grid field map via
   `resize_to_epi_grid(b0map_hz_degre * mask_degre, ..., order=3, ...)` and
   separately resizes `mask_degre` (`order=0`, nearest) into `mask` -- but
@@ -2550,7 +2550,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   whose EPI z-FOV exceeds deGRE's fixed z-FOV, because `main_mslr_ref`/
   `run_cgsense_b0` never thread a `zero_pad_z` parameter through to
   `estimate_r2star_map_epi_grid`, unlike the parallel `recon/lowres_calib.py`
-  driver.** [measured 2026-09-23 against `100056a`] `main_mslr_ref`
+  driver.** [measured 2026-09-23 against `8826101`] `main_mslr_ref`
   (`recon/run_recon.py:270`) and `run_cgsense_b0` (`:553`) both call
   `estimate_r2star_map_epi_grid(datdir, seqname, sp.fov_degre, sp.fov,
   (Nx, Ny, Nz))` with no `zero_pad_z` argument, so it defaults to `False`.
@@ -2573,8 +2573,8 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
 - [x] **232. `recon/analysis.py`'s `validate` subcommand no longer matches
   the Julia reference numbers it compares against, because it never
   disables `run_recon`'s (now-default) noise normalization.** [measured
-  2026-09-23 against `100056a`] `recon/mslr.py:359` defaults
-  `normalize_noise=True` (added by commit `846912a`, after the "Validated
+  2026-09-23 against `8826101`] `recon/mslr.py:359` defaults
+  `normalize_noise=True` (added by commit `5631abe`, after the "Validated
   results" table in `recon/analysis.py`'s own module docstring was
   measured on 2026-08-25, against an unnormalized `run_recon`).
   `validate()` (`recon/analysis.py:367-380`) calls `run_recon(...)` with
@@ -2598,7 +2598,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
 - [x] **233. `recon/run_recon.py`'s `main_mslr_local` reads `omegas`
   directly from the recon `.h5` file with no fallback for a file written
   before that key existed, unlike its two sibling subcommands in the same
-  module.** [measured 2026-09-23 against `100056a`] `main_mslr_local`
+  module.** [measured 2026-09-23 against `8826101`] `main_mslr_local`
   (`recon/run_recon.py:372-373`) does `with h5py.File(fn_ksp, 'r') as f:
   omegas_yzt = f['omegas'][()]` with no existence check. Both sibling
   functions in the same file -- `main_mslr_ref` (via
@@ -2616,7 +2616,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   logic has no recovery path if interrupted between opening the checkpoint
   file and finishing `ksp_epi_zf`'s pre-allocation -- the next run crashes
   with a raw `KeyError` instead of resuming or erroring clearly.**
-  [measured 2026-09-23 against `100056a`] `preprocess()` decides whether
+  [measured 2026-09-23 against `8826101`] `preprocess()` decides whether
   it's resuming purely from `os.path.exists(paths.recon)`
   (`preprocess.py:433`). If the process is interrupted (OOM-kill, SIGKILL,
   power loss -- exactly the failure modes this streaming/checkpointed
@@ -2640,7 +2640,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
 - [x] **235. `main.py`'s `--ge` feasibility pre-check only ever surfaces
   the first infeasible sequence, not all four, despite its own comment
   claiming to check all four up front.** [measured 2026-09-23 against
-  `100056a`] The comment at `main.py:65-68` says "Check all four sequences
+  `8826101`] The comment at `main.py:65-68` says "Check all four sequences
   for GE hardware/PNS/acoustic-resonance feasibility before writing any
   `.pge` file, so an infeasible sequence is caught up front." The
   implementation, `checked = {name: check_ge_feasibility(seq_path, params)
@@ -2662,7 +2662,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
 - [x] **236. `sample/external_mask.py`'s `load_external_mask` silently
   accepts any nonzero value -- including `NaN` -- as a sampled point,
   despite its own docstring's "0/1 array" contract, with no validation.**
-  [measured 2026-09-23 against `100056a`] `mask = np.asarray(data[key
+  [measured 2026-09-23 against `8826101`] `mask = np.asarray(data[key
   ]).astype(bool)` (`sample/external_mask.py:44`). The docstring
   (`:21-23`) promises the `.mat` variable holds "a 0/1 array," but nothing
   checks that. `.astype(bool)` treats *any* non-zero float as `True`,
@@ -2684,7 +2684,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
 - [x] **247. `sequences/deGRE.py`'s `te_min` omits `gy_pre`/`gz_pre` from
   the prephase block's duration, unlike its own `tr_min` a few lines
   below -- the same asymmetry item 36 already fixed for `tr_min` alone.**
-  [measured 2026-09-24 against `3ab2854`] `te_min` (`:179-185`) credits
+  [measured 2026-09-24 against `66a6c4d`] `te_min` (`:179-185`) credits
   the prephase block's duration as `pp.calc_duration(gx_pre)` alone, but
   the block actually played is `seq.add_block(gx_pre,
   pp.scale_grad(gy_pre, y_step), pp.scale_grad(gz_pre, z_step))` (`:258`)
@@ -2710,7 +2710,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   Resolved 2026-10-09 (backlog sweep): fixed; `te_min` (and the echo-0 back-off loop) use the longest of `gx_pre`/`gy_pre`/`gz_pre`. The item's `crt=20e-6` example does not reproduce (`gx_pre` is already longest); `crt=12e-6` does (echo 12 us late before). Default `.seq` and saved `TE_degre` unchanged.
 - [x] **248. `sample/pd_sample.py`'s Poisson-disc core never marks its
   own seed point occupied in `mask`, letting later points land inside the
-  seed's exclusion radius.** [measured 2026-09-24 against `3ab2854`]
+  seed's exclusion radius.** [measured 2026-09-24 against `66a6c4d`]
   `_poisson_disc_core_jit` (`:176-184`) sets `pxs[0]`/`pys[0]` to the
   rejection-sampled seed `(x0, y0)` and uses it as a valid growth center,
   but never sets `mask[y0, x0] = 1` for it -- contrast every
@@ -2743,7 +2743,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   Resolved 2026-10-09 (backlog sweep): fixed (user decision); the Poisson-disc core now marks its seed point occupied.
 - [x] **251. `preprocessing/calibrate_delay.py` estimated the odd/even
   phase in a different pixel frame than production applies it in (odd Nx
-  only).** [measured 2026-09-27 against `4f8bf5f`] The delay sweep
+  only).** [measured 2026-09-27 against `0f2dc9a`] The delay sweep
   reimplemented `preprocess.compute_oephase` inline with the MATLAB
   `ifftshift(ifft(fftshift(.)))` spelling, while `compute_oephase` and
   `oephase.epiphasecorrect` use `fftshift(ifft(ifftshift(.)))`. Identical
@@ -2763,7 +2763,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   output changes; the julia tests re-validate it).
 - [x] **252. Every `preprocess()` run estimated ESPIRiT maps twice, and
   the EPI-grid `smaps` depended on which code path ran first.**
-  [measured 2026-09-27 against `4f8bf5f`, by reading the cache-validity
+  [measured 2026-09-27 against `0f2dc9a`, by reading the cache-validity
   logic] STEP 3 calibrated independently on the compressed `ksp_gre` and
   wrote `smaps_<seq>_sigpy.h5` with only an `Nvcoils` attr;
   `smaps.load_smaps` (called by `run_b0map`) then saw `cc_matrix` in the
@@ -2774,7 +2774,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
 - [x] **255. The fat-sat pulse from `lib/make_fatsat_rf.py` substantially
   excites water, and that is the main source of the temporal fluctuation
   in static scans.** [measured 2026-09-28, `20260924ball`, against
-  `3f3277e`] The pypulseq Gaussian (90°, 4 ms, TBW 3, at −447 Hz) stands in
+  `0bba28c`] The pypulseq Gaussian (90°, 4 ms, TBW 3, at −447 Hz) stands in
   for the MATLAB original's min-phase SLR pulse (see the module docstring).
   A Bloch simulation of the exact pulse `make_fatsat_rf` returns tips
   water by **26° on resonance** (larger than the 17° excitation at
@@ -2888,7 +2888,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   voxels: operator 30%+ off unclipped, < 5% clipped).
 - [x] **260. `getoephase` silently returned no odd/even correction on a long,
   decayed echo train, and fit an arbitrary subset of echoes.** [measured
-  2026-10-01 on `20260930ballfat`, against `add706d`] The ported
+  2026-10-01 on `20260930ballfat`, against `ca6e0c7`] The ported
   getoephase.m fit `a0 + a1·x` only to echo pairs ETL/4..ETL/2-1 (echoes
   ETL/2..ETL-1), masked by `mask[:, etl//2:]` -- i.e. pair j by echo
   ETL/2+j, not its own echoes -- at 10% of the peak over the whole train.
@@ -2927,7 +2927,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
 - [x] **261. The B0 map was 0 Hz outside the fit mask, but the recon applies
   it over the larger smaps support; with laminar ordering the resulting field
   step made B0-SENSE nearly singular at the object edge.** [measured
-  2026-10-01 on `20260930ballfat`, against `19b62e2`] Symptom: the
+  2026-10-01 on `20260930ballfat`, against `ef7da12`] Symptom: the
   unregularized and MSLR B0-SENSE recons of 6_1x_laminar had a static
   cluster at (60, 7-9, 42-53) 3.5-4.1x the 99.9th percentile (RSS,
   wavelet-TV and every 5_1x_radial recon: ~1.3x), and CG hit its 150-
@@ -3100,12 +3100,12 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   `main.py`'s already-fixed copy (item 20).
 - [x] **55.** Resolved: `params.py`'s `PNSwt` comment now says "see the
   'PNS-driven slew limits' comment above", matching where it actually is.
-- [x] **56.** Resolved by `1ebb2bb`: `noise.py`'s `sys_seq` now builds
+- [x] **56.** Resolved by `30f7873`: `noise.py`'s `sys_seq` now builds
   from `copy.deepcopy(params.sys)` (full hardware), matching
   `ArbEPI.py`/`EPIcal.py`, with a comment explaining the choice has no
   observable effect here (no gradients) but avoids the gratuitous
   divergence. Folded in with item 13's fix in the same commit.
-- [x] **65.** Resolved by `1ebb2bb`, folded in with items 13/56:
+- [x] **65.** Resolved by `30f7873`, folded in with items 13/56:
   `noise.py` now calls `seq.set_definition('FOV', params.fov)` +
   `seq.set_definition('Name', seqname)` before `seq.write(...)`. Verified
   in a fresh build: `output/noise.seq`'s `[DEFINITIONS]` block now has
@@ -3132,12 +3132,12 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   holding only for x/y. No functional change (still not a geometry bug --
   k-space zero-padding preserves FOV).
 - [x] **79. `b0map.jl`'s `l2b`/`niter` recording gap.** Resolved by
-  `f00e2ee`: those CLI arguments were removed outright, the writer no
+  `8f0936a`: those CLI arguments were removed outright, the writer no
   longer emits an `l2b` attribute, and `config.py` documents the choice
   as deliberate (backed by an actual sweep, `precon=:diag` identified as
   the real fix). No further action.
 - [x] **80. `l2b`/`niter` unreachable from `run_b0map.py`.** Resolved by
-  the same `f00e2ee` commit that fixed item 79 -- nothing is unreachable
+  the same `8f0936a` commit that fixed item 79 -- nothing is unreachable
   because nothing is exposed to reach.
 - [x] **81.** Resolved: all three sites fixed. `recon/b0_correction.py`'s
   module docstring now names the time-segmented stage as implemented
@@ -3248,7 +3248,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   Resolved 2026-09-28: CLAUDE.md no longer quotes a number; it says `deGRE.seq` is under the 0.3 threshold and points at the "Current baseline" table (0.2556 again at this date).
 - [x] **112. `recon/analysis.py`'s `sweep` subcommand still describes `L=6`
   as "the current production default" and cites a test name item 85
-  renamed.** [measured; citation updated 2026-09-22 against `6921c8c` --
+  renamed.** [measured; citation updated 2026-09-22 against `9eaee07` --
   `recon/sweep_time_segments.py` merged into `recon/analysis.py`'s `sweep`
   subcommand in the `recon/` 25-modules-to-7 consolidation (filenames in
   the surrounding prose were updated by the merge, but not the stale
@@ -3289,7 +3289,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   does share one duration across all three axes, matching the comment's
   description), so this is a broken citation, not a live bug. Root cause,
   traced through git history: when the review backlog was split out of
-  CLAUDE.md (`c49712d`), only still-open items were migrated into this
+  CLAUDE.md (`36a1ca2`), only still-open items were migrated into this
   file -- items already closed beforehand in CLAUDE.md's own history
   (28 among them, and also 12) were dropped rather than carried forward as
   resolved, contradicting both CLAUDE.md's "Numbering... never reused"
@@ -3306,7 +3306,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   of the fix in prose instead of a dangling item number.
   Resolved 2026-10-09 (backlog sweep): `lib/make_prephasers.py`'s dangling cite now points at `tests/test_make_prephasers.py`; `preprocess/grid_resize.py` and `tests/test_preprocess_grid_resize.py` still cite item 12 on purpose.
 - [x] **114. `README.md`'s `--plot` file list is missing `PNS_one_tr.png`.**
-  [measured; citation updated 2026-09-17 against `ad2fdc4` -- shifted from
+  [measured; citation updated 2026-09-17 against `e5f58a2` -- shifted from
   `README.md:48` to `:57` (Getting Started step 4 now, after the
   custom-mask-flow/config-table reorg), substance unchanged]
   `README.md:57` says `--plot` writes
@@ -3338,14 +3338,14 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
 - [x] **124. `recon/mslr.py`'s `run_recon` docstring still claims
   `echo_times` gets "broadcast across Nx here," directly contradicting the
   actual post-item-90 implementation in the same file.** [measured;
-  citation updated 2026-09-22 against `6921c8c` -- `reconstruct.py` renamed
+  citation updated 2026-09-22 against `9eaee07` -- `reconstruct.py` renamed
   to `recon/mslr.py` in the `recon/` 25-modules-to-7 consolidation, the
   stale docstring text now at `recon/mslr.py:369`, still unfixed; also
   found this pass: `recon/operators.py:222`'s own docstring still says
   "...no change to GatheredSense/build_encoding_operator/reconstruct.py at
   all" -- one more stale `reconstruct.py` reference the rename missed,
-  worth fixing in the same pass]; citation updated 2026-09-16 against `de3d535` -- write site shifted from
-  `:169-171` to `:172`; citation updated again 2026-09-18 against `33d44a4`
+  worth fixing in the same pass]; citation updated 2026-09-16 against `4e23f9a` -- write site shifted from
+  `:169-171` to `:172`; citation updated again 2026-09-18 against `aefe126`
   -- item 213's `recon/hdf5_chunked_io.py` extraction shifted it again, to
   `:163`, substance unchanged]
   `run_recon`'s docstring (`recon/mslr.py:369`) says the `echo_times`
@@ -3373,7 +3373,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   Fix: reword `reconstruct.py:163-164` to match `_load_echo_times`'s/
   `build_encoding_operator_b0`'s accurate phrasing.
   Resolved 2026-10-09 (backlog sweep): moot -- the cited code was removed or rewritten by the later `preprocess/`/`recon/` restructures.
-- [x] **128.** Superseded, 2026-09-22 against `6921c8c`: `recon/recon_frames.py`
+- [x] **128.** Superseded, 2026-09-22 against `9eaee07`: `recon/recon_frames.py`
   (the module whose docstring this item quotes) was deleted outright in the
   `recon/` 25-modules-to-7 consolidation. Repo-wide grep confirms
   `load_smaps()` today has exactly one caller (`preprocessing/run_b0map.py`),
@@ -3385,7 +3385,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   are hand-built with the identical f-string independently in many
   separate files instead of being `SeqPaths` fields, and the count of
   independent call sites keeps growing.** [citations updated 2026-09-22
-  against `6921c8c` -- `recon/cg_sense_b0.py` and `recon/lowres_calib_recon.py`
+  against `9eaee07` -- `recon/cg_sense_b0.py` and `recon/lowres_calib_recon.py`
   (the two `recon/`-side sites this item last tracked) both merged in the
   `recon/` 25-modules-to-7 consolidation, but the pattern reappeared
   *more* times in the merged files rather than being deduplicated: the
@@ -3398,7 +3398,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   drifted `:451`->`:468` and `:453`->`:466`; `gre_diagnostics.py`'s site
   drifted `:39`->`:56`; `r2star_map.py:81-82` still not folded into this
   item's own citation list as its text below says it should be] [citations corrected 2026-09-19
-  against `d515cd0` -- the 2026-09-17 note below overstated
+  against `ddb962a` -- the 2026-09-17 note below overstated
   `recon/cg_sense_b0.py`'s duplication: that file never builds a
   `<seqname>_gre.h5` path at all (its `:129` is the *already-tracked*
   `<seqname>_epi_zf.h5` path, item 165's territory, not a GRE-cache site),
@@ -3408,11 +3408,11 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   smaps-cache site also shifted from `:182` to `:170` (an unrelated
   docstring trim). Every other citation in this item was re-verified and
   still matches.] [measured; citations updated
-  2026-09-17 against `ad2fdc4` -- `smaps.py`'s two sites shifted again from
+  2026-09-17 against `e5f58a2` -- `smaps.py`'s two sites shifted again from
   `:376`/`:374` to `:451`/`:453` (the `dd77792` single-calibration
   rewrite); `run_b0map.py`'s GRE-cache site shifted from `:76` to `:78`
   and its smaps-cache site to `:100`; `preprocessing/lowres_calib_recon.py`
-  moved to `recon/lowres_calib_recon.py:182` (commit `8f90cd7`, pure
+  moved to `recon/lowres_calib_recon.py:182` (commit `75a6dd3`, pure
   `git mv`, +3 lines from an unrelated docstring edit); `preprocess.py`/
   `gre_diagnostics.py` unchanged. **New sites found this pass** (not
   previously counted): `recon/cg_sense_b0.py:129-130` independently
@@ -3421,7 +3421,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   path already tracked by item 165 despite `preprocessing/config.py`'s
   `SeqPaths.recon` already holding it -- see item 165's own update below]
   [measured; citations updated
-  2026-09-16 against `de3d535` -- `smaps.py`'s two sites shifted from
+  2026-09-16 against `4e23f9a` -- `smaps.py`'s two sites shifted from
   `:234`/`:232` to `:376`/`:374` by the crop/mask/GPU/smoothing rewrite;
   `run_b0map.py`'s site is now `:76`; `preprocess.py`/`gre_diagnostics.py`
   unchanged] `<datdir>/recon/<seqname>_gre.h5`'s
@@ -3436,7 +3436,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   (`preprocessing/config.py`) already centralizes every *other*
   per-sequence path (`scan_info`, `cal`, `noise`, `epi`, `recon`) for
   exactly this reason, but conspicuously omits these two. Two files added
-  by commit `42edeb3` compound this further, rather than
+  by commit `0a3679c` compound this further, rather than
   reusing `SeqPaths`: `recon/lowres_calib_recon.py:182`
   independently re-derives the sigpy smaps path (now an 11th site, counting
   `cg_sense_b0.py` above), and
@@ -3461,7 +3461,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   stale on three counts now (was two): it names a module that no longer
   calls `save_recon_nifti`, and omits several that do and contradict its
   "always the EPI grid" claim.** [citation updated 2026-09-22 against
-  `6921c8c` -- caller count now **11**, spread across both
+  `9eaee07` -- caller count now **11**, spread across both
   `preprocessing/`
   (`preprocess.py:385`, `gre_diagnostics.py:91` -- still passes
   `fov=sp.fov_degre` at `:92`, still contradicting the docstring's blanket
@@ -3471,21 +3471,21 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   modules (`run_rss.py`/`run_cg_sense.py`/`run_recon_sigpy.py`/
   `recon_frames.py`) exist any more, all four deleted outright in the
   `recon/` 25-modules-to-7 consolidation; citation updated 2026-09-19 against
-  `d515cd0` -- the call-site count grew again, to 13: `recon/
+  `ddb962a` -- the call-site count grew again, to 13: `recon/
   lowres_calib_recon_b0.py` and `recon/lowres_calib_recon_b0complex.py`
   (both new since the 2026-09-17 note below) also call `save_recon_nifti`
   and aren't in the docstring's caller list either; every other citation
   below still matches] [measured; citation updated 2026-09-17
-  against `ad2fdc4` -- `smaps.py`'s two calls shifted again from
+  against `e5f58a2` -- `smaps.py`'s two calls shifted again from
   `:415,448` to `:528,591` (the `dd77792` single-calibration rewrite); the
   caller list is now additionally stale beyond what was previously
   tracked, see below] [measured; citations updated 2026-09-12
-  against `ecb8f2f`] `nifti_io.py:2-9` names
+  against `0510ce8`] `nifti_io.py:2-9` names
   callers as "run_rss.py/run_cg_sense.py/run_recon_sigpy.py ...
   preprocess.py/recon_frames.py (sensitivity maps ...), and
   run_b0map.py (the field map itself ... on the EPI grid, same as every
   other NIfTI this pipeline writes ...)". [citation updated 2026-09-16
-  against `de3d535` -- `smaps.py`'s two calls shifted from `:273,306` to
+  against `4e23f9a` -- `smaps.py`'s two calls shifted from `:273,306` to
   `:415,448` by the crop/mask/GPU/smoothing rewrite, substance unchanged]
   A repo-wide grep of
   `save_recon_nifti(` calls shows: (a) `recon_frames.py` never calls
@@ -3514,12 +3514,12 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
 - [x] **141. Addendum to item 117: `preprocess.py`'s STEP 3 never writes
   `smaps_degre`/`emap_degre`, so `smaps.py`'s "legacy cache" backfill
   branch fires on every fresh full-pipeline run, not just an occasional
-  older cache.** [measured; citation updated 2026-09-17 against `ad2fdc4`
+  older cache.** [measured; citation updated 2026-09-17 against `e5f58a2`
   -- STEP 3's fresh-estimation branch shifted again from `:335-347` to
   `:369-381` and `smaps.py`'s canonical `load_smaps` from `:427-444`/
   `:370-372` to `:395-450`/`:423-437` (the `dd77792` single-calibration
   rewrite); substance and liveness confirmed unchanged -- see item 206
-  below for a related, sharper finding from the same pass] [measured; citations updated 2026-09-15 against `b701489`,
+  below for a related, sharper finding from the same pass] [measured; citations updated 2026-09-15 against `255bdf8`,
   substance and liveness confirmed unchanged] Item 117 (still open)
   already flags that
   `preprocess.py`'s STEP 3 hand-rolls a narrower copy of `smaps.py`'s
@@ -3556,7 +3556,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   `lib/make_prephasers.py` (already fixed for exactly this reason -- see
   the dangling-but-real item 28, item 113).** [measured, low severity,
   not live at the shipped default; re-verified/updated 2026-09-12 against
-  `ecb8f2f` -- `lib/make_spoilers.py` was reworked by commit `8448ff3`
+  `0510ce8` -- `lib/make_spoilers.py` was reworked by commit `420653a`
   (the cycles/voxel redesign) to take `res`+`n_cycles_spoil` instead of
   `Nx`/`Ny`/`Nz`/`fov`/a scalar, but the underlying gap is unchanged]
   `lib/make_spoilers.py:23-46` still
@@ -3606,8 +3606,8 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
 - [x] **160. `sample/caipi_sample.py`'s `balanced_factors` docstring (and
   `tests/test_caipi_sample.py`'s matching comment) mislabels a hypothetical
   example as "this repo's default."** [measured, low severity; substance
-  updated 2026-09-17 against `ad2fdc4` -- the comparison baseline below is
-  itself now stale: commit `0b9c25f` switched the default protocol to
+  updated 2026-09-17 against `e5f58a2` -- the comparison baseline below is
+  itself now stale: commit `946aeeb` switched the default protocol to
   "ABCD" (`params.py`: `res = [2.4, 2.4, 2.4]` mm, `N = [90, 90, 60]`,
   `R = 6`), so the repo's actual shipped default is now `(Ny, Nz, R) =
   (90, 60, 6)`, not `(240, 45, 9)` -- the core finding is unaffected (if
@@ -3638,7 +3638,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
 - [x] **176. `sequences/ArbEPI.py` and `sequences/EPIcal.py` both seed their
   per-shot spoiler-randomization RNG with the identical literal `0`,
   undocumented as to whether the sharing is intentional.** [verified, low
-  severity, design-choice rather than clearly a bug] Commit `8448ff3`
+  severity, design-choice rather than clearly a bug] Commit `420653a`
   added `spoil_rng = np.random.default_rng(0)` at both
   `sequences/ArbEPI.py:203` and `sequences/EPIcal.py:85`. Since both are
   freshly seeded with the same constant, the two sequences draw the *same*
@@ -3679,9 +3679,9 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   (e.g. 70.3% vs 70.1%) while `deGRE.seq`'s stayed bit-identical (it has no
   per-shot spoiler randomization to begin with), both runs comfortably
   `OK`. Full test suite (154 passed) unaffected.
-- [x] **177.** Closed as superseded, 2026-09-15 against `b701489`: the
+- [x] **177.** Closed as superseded, 2026-09-15 against `255bdf8`: the
   code this item cited no longer exists in that form.
-  `preprocessing/smaps.py`'s `crop`/mask redesign (`b701489`) removed the
+  `preprocessing/smaps.py`'s `crop`/mask redesign (`255bdf8`) removed the
   pre-resize masking step this item's `# 1. Eigenvalue support mask...`
   comment used to label (see the new comment at `smaps.py:259-266`
   explaining why that step became unnecessary) and rewrote the z-crop/
@@ -3696,14 +3696,14 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   handling, inconsistent with `preprocessing/grid_resize.py`'s documented
   `mode='nearest'` convention for the same pipeline -- confirmed to have
   no live effect, but undocumented.** [verified, very low severity;
-  citation updated 2026-09-17 against `ad2fdc4` -- shifted by one line
+  citation updated 2026-09-17 against `e5f58a2` -- shifted by one line
   again to `smaps.py:195-218`/`:211,215-216` (the `dd77792`
   single-calibration rewrite); substance unchanged] [citation updated
-  2026-09-15 against `b701489` -- `_masked_gaussian_smooth`
+  2026-09-15 against `255bdf8` -- `_masked_gaussian_smooth`
   moved to `smaps.py:194-217` and its three unset-`mode` calls to
   `smaps.py:210,214-215` after the surrounding crop/mask redesign;
   substance unchanged] `smaps.py:211,215-216` (originally added by
-  `0e4e86e`) call
+  `48a562e`) call
   `ndimage.gaussian_filter(weight, sigma_vox)` and the matching call on
   the numerator array with no explicit `mode=`, so reflect-padding applies
   at the outermost voxels of the target grid. `grid_resize.py`'s module
@@ -3723,12 +3723,12 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   orphaned `# 4. Normalize` comment with no `1`/`2`/`3` anywhere above it
   -- the successor to item 177, left behind by the same crop/mask redesign
   that closed it.** [measured, very low severity; citation updated
-  2026-09-17 against `ad2fdc4` -- `process_smaps` shifted again from
+  2026-09-17 against `e5f58a2` -- `process_smaps` shifted again from
   `:220-342` to `:221-352`, module docstring from `:229` to `:231`, and
   the orphaned `# 4. Normalize` comment from `:337` to `:347` (the
   `dd77792` single-calibration rewrite added lines above this function
   without touching its internals); substance unchanged, still confirmed
-  by direct reading] `b701489`'s rewrite of
+  by direct reading] `255bdf8`'s rewrite of
   `process_smaps` (`smaps.py:221-352`) removed the pre-resize masking step
   item 177's `# 1. Eigenvalue support mask...` comment used to label
   (replaced by an unnumbered explanatory comment further down about why
@@ -3752,7 +3752,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   printed sweep-table marker both still call `L=6` "the current production
   default," stale since item 82 changed the default to `L=32`.**
   [measured, low severity, self-referentially ironic; re-verified
-  2026-09-16 against `de3d535`, still open, unchanged. Note: this is the
+  2026-09-16 against `4e23f9a`, still open, unchanged. Note: this is the
   same claim as item 112 above (same file) -- see that item's note] The module docstring
   (`recon/sweep_time_segments.py:9-11`) says "...L=6 (the current
   production default, params.py-adjacent choice in
@@ -3774,7 +3774,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   from a single named constant so this can't re-drift the next time it
   changes). **Closed 2026-09-23 as superseded, no code change needed here
   either**: `recon/sweep_time_segments.py` no longer exists anywhere in
-  the tree (confirmed by `git log` -- last present at `56b6ee3`/`246ea7d`,
+  the tree (confirmed by `git log` -- last present at `581d220`/`d901d01`,
   fully removed by the `recon/` 25-modules-to-7 consolidation); its
   content is now inside `recon/analysis.py`'s `sweep` subcommand, whose
   own stale-`L=6`-description problem is already tracked under item 112.
@@ -3785,7 +3785,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   only the three radial-dataset validation configs, omitting the three
   matching laminar-dataset configs CLAUDE.md documents as validated via
   this same script.** [measured, low severity, documentation only;
-  citation updated 2026-09-22 against `6921c8c` -- `validate_against_mslr.py`
+  citation updated 2026-09-22 against `9eaee07` -- `validate_against_mslr.py`
   merged into `recon/analysis.py`'s `validate` subcommand in the `recon/`
   25-modules-to-7 consolidation; results table now `recon/analysis.py:97-109`
   (still radial-only), tolerance-setting comment now `:401-403` (still
@@ -3832,7 +3832,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
 - [x] **188. `<seqname>_b0map.h5`'s cache path is hand-built independently in
   two files -- a third, previously-untracked instance of item 133's already-
   documented pattern.** [measured; citation updated 2026-09-17 against
-  `ad2fdc4` -- `run_b0map.py`'s site shifted from `:76` to `:85`;
+  `e5f58a2` -- `run_b0map.py`'s site shifted from `:76` to `:85`;
   `gre_diagnostics.py:40` unchanged; substance unchanged. `preprocessing/
   r2star_map.py:81-82` is a third site for this same pattern (already
   cross-referenced from item 133's own text above, but not yet folded into
@@ -3861,13 +3861,13 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   `ksp_epi_zf` carries no in-code rationale, and the sibling module that
   documents this exact dataset's read performance now silently describes
   data from before the change.** [measured, low-medium severity; citation
-  updated 2026-09-22 against `6921c8c` -- substance fully unchanged
+  updated 2026-09-22 against `9eaee07` -- substance fully unchanged
   through the `recon/` restructuring: `preprocess.py:445-446` unchanged;
   `recon/hdf5_chunked_io.py`'s docstring still has no compression mention;
   `tests/test_recon_hdf5_chunked_io.py` still writes its fixture
   uncompressed (plain `f.create_dataset(key, data=full, chunks=chunks)`,
   no `compression=`); citation
-  updated 2026-09-19 against `d515cd0` -- item 213's 2026-09-16 refactor
+  updated 2026-09-19 against `ddb962a` -- item 213's 2026-09-16 refactor
   (predating this item's own 2026-09-17 citation update, but apparently
   not accounted for by it) split `_load_array` into a thin wrapper at
   `recon/reconstruct.py:46-57` around a new `recon/hdf5_chunked_io.py`
@@ -3875,7 +3875,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   text this item describes (around `hdf5_chunked_io.py:16-44`); the
   citation below should point there instead of at `reconstruct.py:45-57`]
   `preprocess.py:445-446` (`compression='gzip', compression_opts=4`, added
-  by `b701489` to the `ksp_epi_zf` dataset's `create_dataset` call) carries
+  by `255bdf8` to the `ksp_epi_zf` dataset's `create_dataset` call) carries
   no comment at all -- but the commit that added it states a concrete,
   measured justification ("a real 210GB file compresses ~117x with gzip
   level 4 (measured on a real frame chunk: 231MB -> 2MB)") that appears
@@ -3896,7 +3896,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   fixtures also write `ksp_epi_zf` uncompressed and unchunked, so
   `_load_array`'s chunk-by-chunk read path is untested against real
   gzip-compressed data. Fix: add a short comment at `preprocess.py:443-446`
-  carrying the ~117x/231MB->2MB measurement (or a pointer to `b701489`),
+  carrying the ~117x/231MB->2MB measurement (or a pointer to `255bdf8`),
   and a one-line caveat in `recon/hdf5_chunked_io.py`'s `_load_array`/
   `read_frames_cropped` docstring noting the dataset is now
   gzip-compressed and that the cited throughput figure predates that
@@ -3929,7 +3929,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   `recon/lowres_calib_recon_b0complex.py` as an in-repo consumer without
   the "(unmerged)" qualifier every other reference to that filename used
   at the time, since the file was genuinely absent from this checkout when
-  the item was filed (2026-09-16, against `de3d535`). Commit `33d44a4`
+  the item was filed (2026-09-16, against `4e23f9a`). Commit `aefe126`
   (2026-09-17, "add complex-field (phase + magnitude) B0-corrected low-res
   calibration reconstruction") added a real `recon/lowres_calib_recon_b0complex.py`
   to this tree -- adapted from, but not identical to, the exploratory
@@ -3945,19 +3945,19 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   tree too, with different (corrected-sign) behavior from the branch file
   they're describing. See item 214 for that broader, still-open problem.
 - [x] **204. `params.py`'s PNS-slew-tuning comment documents the superseded
-  pre-`0b9c25f` default protocol's measured numbers, not the currently
+  pre-`946aeeb` default protocol's measured numbers, not the currently
   shipped default's -- the same staleness CLAUDE.md's "PNS finding
   history" already carries, but a separate, not-yet-cited location.**
-  [measured; found 2026-09-17 against `ad2fdc4`] `params.py:299-325` (the
+  [measured; found 2026-09-17 against `e5f58a2`] `params.py:299-325` (the
   comment block directly above `slew_derate = 100.0`/`ro_slew_rise =
   100.0`/`ro_slew_fall = 120.0`/`blip_slew = 105.0`) states, as measured
   fact: "the full seed=0 build measures 79.8% peak PNS at min TE 34.86
   ms... `blip_slew = 105` is a deliberate ride-the-line choice... only
   ~0.2% margin to the 80% line... re-verify... after ANY change to
-  seed/mask/R/ETL/resolution." Confirmed via `git show 0b9c25f~1:params.py`
+  seed/mask/R/ETL/resolution." Confirmed via `git show 946aeeb~1:params.py`
   that these numbers describe the *pre-protocol-switch* default
   (`res=[0.9,0.9,0.9]mm`, `N=[240,240,45]`, `TE=34.9e-3`), exactly matching
-  CLAUDE.md's documented old-protocol sweep. Commit `0b9c25f` ("switch
+  CLAUDE.md's documented old-protocol sweep. Commit `946aeeb` ("switch
   default protocol to ABCD [2.4mm iso, 90x90x60, R=6, TE=30ms]") changed
   `res`/`N`/`R`/`TE` but left this comment untouched. Freshly reproduced
   the *current* default's real numbers (`uv run python main.py --ge`, full
@@ -4002,9 +4002,9 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   finding history" section still carries the old-protocol numbers as
   historical record (that section is explicitly framed as history, unlike
   this source comment) -- out of scope here, not touched.
-- [x] **207.** Resolved, confirmed 2026-09-22 against `6921c8c`:
+- [x] **207.** Resolved, confirmed 2026-09-22 against `9eaee07`:
   README.md's Architecture file tree was rewritten as part of the `recon/`
-  25-modules-to-7 consolidation (commits `56b6ee3`..`a790d81`) to match the
+  25-modules-to-7 consolidation (commits `581d220`..`df31c63`) to match the
   current layout. Repo-wide check confirms zero remaining references
   anywhere in README.md to any of the files this item (or item 214's/215's
   neighboring findings) named as removed (`recon_sigpy.py`, `recon_frames.py`,
@@ -4016,7 +4016,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   accurate one-line descriptions including subcommand names. (A different,
   pre-existing gap survives in the *`preprocessing/`* half of the same
   tree -- see item 225 below.)
-- [x] **208.** Resolved, confirmed 2026-09-22 against `6921c8c`: CLAUDE.md's
+- [x] **208.** Resolved, confirmed 2026-09-22 against `9eaee07`: CLAUDE.md's
   `recon/` section was rewritten as part of the `recon/` 25-modules-to-7
   consolidation; the dangling `cg_sense_b0.py`-specific "see below" promise
   no longer exists (`cg_sense_b0.py`'s content is now folded into
@@ -4025,10 +4025,10 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   below" CLAUDE.md` shows no unresolved case tied to CG-SENSE.
 - [x] **209. CLAUDE.md's `preprocessing/`/`grid_resize.py` discussion has no
   mention of the new `zero_pad_z` resize feature (item 203) at all.**
-  [measured; found 2026-09-17 against `ad2fdc4`] A `grep -n "zero_pad\|item
+  [measured; found 2026-09-17 against `e5f58a2`] A `grep -n "zero_pad\|item
   196\|item 203\|grid_resize" CLAUDE.md` finds only the pre-existing,
   unrelated `grid_mode=True` alignment-fix paragraph -- nothing about the
-  z-padding capability `912bffe` added and item 203 closed with a
+  z-padding capability `07cb59e` added and item 203 closed with a
   substantial design writeup in this backlog. Given CLAUDE.md's own stated
   role (architecture/design-decision context, consulted by default) and
   the amount of reasoning already captured in item 203's closed entry, this
@@ -4042,7 +4042,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
 - [x] **214. Four in-repo cross-references to "item 204" in `recon/`
   source comments actually mean item 213 -- item 204 is an unrelated
   `params.py` finding.** [measured; citation updated 2026-09-22 against
-  `6921c8c` -- `recon/lowres_calib_recon.py` and `recon/lowres_calib_recon_b0.py`
+  `9eaee07` -- `recon/lowres_calib_recon.py` and `recon/lowres_calib_recon_b0.py`
   merged into `recon/lowres_calib.py` in the `recon/` 25-modules-to-7
   consolidation; the three wrong citations now live at
   `recon/lowres_calib.py:358`, `:412`, and `:643` (still "item 204,"
@@ -4050,7 +4050,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   (unchanged/still wrong) -- still 4 wrong sites total. The one correct
   citation (formerly `lowres_calib_recon_b0complex.py:339`) is now at
   `recon/lowres_calib.py:928` and still correctly says "item 213"] Item 213
-  (added directly by commit `1adc368`, not by an automated
+  (added directly by commit `dbb3e87`, not by an automated
   review pass) documents the fix for loading the full dense `ksp_epi_zf`
   array into memory (~201GB) just to read a few hundred calibration-region
   samples, via `recon/hdf5_chunked_io.py`. CLAUDE.md's own numbering
@@ -4060,7 +4060,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   PNS-slew-tuning comment, unrelated to HDF5 reads). Fix: s/item 204/item
   213/ at all four sites.
   Resolved 2026-10-09 (backlog sweep): re-checked against the current tree; already fixed (or covered by tests) by earlier work.
-- [x] **215.** Resolved, confirmed 2026-09-22 against `6921c8c` -- ironically
+- [x] **215.** Resolved, confirmed 2026-09-22 against `9eaee07` -- ironically
   re-resolved by the second (`recon/`-wide) merge: the standalone
   `recon/lowres_calib_recon_b0complex.py` this item was about no longer
   exists in this tree at all, folded into `recon/lowres_calib.py`
@@ -4074,7 +4074,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   implying it's absent from this tree. No remaining ambiguity.
 - [x] **220. `lib/make_excitation_pulse.py`'s new item-168 explanatory
   comment cites the wrong backlog item number for its own claim.**
-  [measured; found 2026-09-19 against `d515cd0`, in the fix commit for
+  [measured; found 2026-09-19 against `ddb962a`, in the fix commit for
   item 168 itself] `lib/make_excitation_pulse.py:41-46` (added by the same
   commit that resolved item 168) reads: "`trap4ge` always resets
   `gz_ss.delay` to 0 (it rebuilds the trapezoid from scratch via
@@ -4130,12 +4130,12 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   all .venv-preprocessing, sigpy-only), this needs torch/mirtorch..." --
   nonsensical as written (a driver cannot be one of "its own" other
   drivers) and demonstrably wrong: `git show
-  9c288b0:recon/sigpy_b0/run_recon_sigpy_b0.py` shows the pre-merge
+  c3aad6d:recon/sigpy_b0/run_recon_sigpy_b0.py` shows the pre-merge
   original text was "Unlike recon_frames.py's other Stage-2 drivers
   (run_rss.py, run_cg_sense.py, run_recon_sigpy.py -- all
   .venv-preprocessing, sigpy-only)" -- every one of those four filenames
   was replaced with the single string "sigpy_recon.py" at some point in
-  the `9c288b0`->`a790d81` merge chain, destroying the actual list of
+  the `c3aad6d`->`df31c63` merge chain, destroying the actual list of
   sibling drivers. Separately, two lines above (`:103-104`), "the
   regularized-recovery counterpart to recon/run_recon.py (unregularized)
   and recon/run_recon.py (nuclear-norm regularized), all three sharing the
@@ -4157,7 +4157,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   Resolved 2026-10-09 (backlog sweep): moot -- the cited code was removed or rewritten by the later `preprocess/`/`recon/` restructures.
 - [x] **227. `preprocessing/epi_gridding.py`'s module docstring overstates
   its own regression test's coverage.** [measured] The docstring (added by
-  the `645c9c3` absolute-scale fix) claims the test "measures this exact
+  the `a1567ff` absolute-scale fix) claims the test "measures this exact
   sqrt(nx) gap to 4 significant figures across nx in `{32,64,128,256}`"
   (`epi_gridding.py:46`), but the actual test,
   `test_rampsamp2cart_absolute_scale_matches_ortho_fft_for_uniform_kx`
@@ -4173,8 +4173,8 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   `recon` extra's `sigpy>=0.1.26` dependency ("...see
   `recon/sigpy_torch_bridge.py`'s module docstring") cites a file that no
   longer exists: `recon/sigpy_torch_bridge.py` was added by commit
-  `56ad29b` and merged into `recon/L1-wavelet_TV_B0_SENSE.py` by the later
-  `a790d81` consolidation (the `TorchLinopBridge` class and the
+  `8eaa7e9` and merged into `recon/L1-wavelet_TV_B0_SENSE.py` by the later
+  `df31c63` consolidation (the `TorchLinopBridge` class and the
   cupy-avoidance rationale both now live at
   `recon/L1-wavelet_TV_B0_SENSE.py:28-41,187`). Companion issue:
   `CLAUDE.md`'s `recon/` section still explicitly lists the `recon`
@@ -4209,7 +4209,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
 - [x] **237. `params.py`'s `TE = 30e-3` comment claims TE "sits close to
   the minimum achievable" for the default config -- true for the old
   240x240x45 protocol this comment was written for, not the current
-  90x90x60 ABCD default.** [measured 2026-09-23 against `100056a`:
+  90x90x60 ABCD default.** [measured 2026-09-23 against `8826101`:
   `load_params()` + a real `mask2epi_radial` schedule +
   `calc_te_tr_delays` at the shipped defaults gives `min_te = 22.94 ms`
   vs. prescribed `TE = 30 ms` -- a 7.06 ms / 23.5% margin, not "close"]
@@ -4217,7 +4217,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   minimum achievable TE for the default ETL/R/scanner/slews below (see
   CLAUDE.md's 'PNS finding history') -- raising ETL, lowering R, or
   changing resolution can make this value unreachable." This is a
-  leftover from before commit `0b9c25f`'s ABCD-protocol switch
+  leftover from before commit `946aeeb`'s ABCD-protocol switch
   (240x240x45, TE~34.9ms, where min_te really was close to TE) -- the
   resolution/ETL/R change that followed opened a large margin, but this
   comment (distinct from the neighboring slew-derate comment item 204
@@ -4228,7 +4228,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
 - [x] **238. `sequences/ArbEPI.py`'s `derated_sys()` comment cites
   pre-ABCD-protocol PNS sweep numbers (125.9% -> 124.6% -> 84.3%) as if
   descriptive of the current build, with no staleness disclaimer.**
-  [measured 2026-09-23 against `100056a`; grepped repo-wide for "125.9"/
+  [measured 2026-09-23 against `8826101`; grepped repo-wide for "125.9"/
   "84.3" -- no other hits, not previously flagged under any item number]
   `sequences/ArbEPI.py:108-115`'s comment justifying the slew-only derate
   says "measured on a full build: capping max_grad alone barely moved
@@ -4249,12 +4249,12 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   pre-ABCD-protocol numbers (79.8% peak PNS at min TE 34.86 ms) as
   current, a staleness items 169's and 204's own closure notes already
   flagged as needing a fix but that was never carried out across at least
-  two prior passes.** [measured 2026-09-23 against `100056a`] CLAUDE.md's
+  two prior passes.** [measured 2026-09-23 against `8826101`] CLAUDE.md's
   "PNS finding history" paragraph states "the tuned defaults in
   `params.py` ... measure 79.8% peak on the full ArbEPI build (GE_MR750,
   seed=0) at min TE 34.86 ms" and later "baseline peak PNS 78.9%, matching
   the 79.84% figure above." Both numbers are from the superseded
-  pre-`0b9c25f` 240x240x45 protocol; this pass's re-measured "Current
+  pre-`946aeeb` 240x240x45 protocol; this pass's re-measured "Current
   baseline" table above shows 69.9% peak PNS with TE=30ms fully achievable
   (no `calc_te_tr_delays` warning fired), not "min TE 34.86 ms." This exact
   staleness is already acknowledged in this document's own item 169/204
@@ -4270,13 +4270,13 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   Resolved 2026-09-28: CLAUDE.md's "PNS finding history" and "Investigated and closed" paragraphs now say their numbers come from the 240x240x45, R=9, TE 34.9 ms protocol, note that the current protocol kept the slews without a re-sweep, and point at the "Current baseline" table for today's numbers.
 - [x] **240. `recon/run_recon.py`'s `_nominal_te_s` docstring says its
   duplicate lives on an "unmerged worktree branch," but that duplicate has
-  been committed to this tree since commit `8e4e11c`.** [measured
-  2026-09-23 against `100056a`] `recon/run_recon.py:220-228`'s
+  been committed to this tree since commit `3493054`.** [measured
+  2026-09-23 against `8826101`] `recon/run_recon.py:220-228`'s
   `_nominal_te_s` docstring says it's "matching `recon/lowres_calib.py`'s
   own `nominal_te_s` on the `worktree-lowres-calib-recon` branch." But
   `recon/lowres_calib.py:688-696` now has its own `nominal_te_s` (a
   near-identical body: `schedules[0, 0, (etl-1)//2, 2]`) committed to this
-  same tree, added by `8e4e11c` ("merge the B0 variants in ... --r2star"),
+  same tree, added by `3493054` ("merge the B0 variants in ... --r2star"),
   not left on an unmerged branch. The docstring is stale from before that
   merge and now misleadingly implies there's no live duplication to fix
   in-repo. Fix: reword to point at the real in-tree duplicate
@@ -4286,10 +4286,10 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   Resolved 2026-10-09 (backlog sweep): moot -- the cited code was removed or rewritten by the later `preprocess/`/`recon/` restructures.
 - [x] **241. README.md's Demo section caption still says the shown
   default-params run used `R = 9`, but the shipped default has been
-  `R = 6` since commit `0b9c25f` (2026-09-15's ABCD-protocol switch).**
-  [measured 2026-09-23 against `100056a`; `git log --follow -p --
+  `R = 6` since commit `946aeeb` (2026-09-15's ABCD-protocol switch).**
+  [measured 2026-09-23 against `8826101`; `git log --follow -p --
   README.md` shows this line unchanged since it was first written, never
-  touched by the `0b9c25f` default-protocol switch] `README.md:105`:
+  touched by the `946aeeb` default-protocol switch] `README.md:105`:
   "Diagnostic plots from a default-params run (`main.py --plot`; see
   `plot/plot_last_run.py`), R = 9, `sampling_method='pd'`." `params.py`'s
   current default (non-custom-mask) path sets `R = 6` (`N = [90, 90, 60]`,
@@ -4303,7 +4303,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
 - [x] **242. Extends item 160: two more test-file comments claim
   "(Ny, Nz, R) = (240, 45, 9)" is "the repo's own shipped default,"
   uncited by item 160's own file list.** [measured 2026-09-23 against
-  `100056a`] Item 160 currently cites only `sample/caipi_sample.py:36-37`
+  `8826101`] Item 160 currently cites only `sample/caipi_sample.py:36-37`
   and `tests/test_caipi_sample.py:35`. The same stale-default claim also
   appears, uncited, at `tests/test_caipi_sample.py:64-70`
   (`test_balanced_factors_and_caipi_sample_at_shipped_default_dims`: "the
@@ -4320,7 +4320,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
 - [x] **243. `preprocessing/preprocess.py`'s comment justifying
   `ksp_gre_uncompressed`'s explicit `.astype(np.complex64)` cast
   misattributes the reason -- `apply_whitening` never actually promotes
-  dtype.** [measured 2026-09-23 against `100056a`: ran this repo's own
+  dtype.** [measured 2026-09-23 against `8826101`: ran this repo's own
   `preprocessing/coils.py` whitening/compression chain
   (`compute_whitening_matrix`/`apply_whitening`/`compute_coil_covariance`/
   `coil_compression_matrix`/`apply_coil_compression`) end to end under the
@@ -4341,7 +4341,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   Resolved 2026-10-09 (backlog sweep): moot -- the cited code was removed or rewritten by the later `preprocess/`/`recon/` restructures.
 - [x] **249. `recon/run_recon.py`'s `_cli_mslr_ref` CLI has no `--device`
   flag, unlike its two siblings in the same file, silently pinning
-  `mslr-ref` to `cuda`.** [measured 2026-09-24 against `3ab2854`]
+  `mslr-ref` to `cuda`.** [measured 2026-09-24 against `66a6c4d`]
   `main_mslr_ref(datdir, name, L_b0=32, nbins_b0=128, device='cuda',
   r2star=False)` (`:231-234`) accepts a `device` parameter, but
   `_cli_mslr_ref`'s `argparse.ArgumentParser()` (`:330-341`) only
@@ -4365,7 +4365,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   matching `_cli_mslr_local`/`_cli_cg`.
   Resolved 2026-10-09 (backlog sweep): moot -- the cited code was removed or rewritten by the later `preprocess/`/`recon/` restructures.
 - [x] **253. Three copies of `_matlab_round`, two of them different.**
-  [measured 2026-09-27 against `4f8bf5f`] `oephase.py`'s handled negative
+  [measured 2026-09-27 against `0f2dc9a`] `oephase.py`'s handled negative
   values (half away from zero both ways); `grid_resize.py`'s and
   `calibrate_delay.py`'s were `floor(x + 0.5)`, wrong for negative ties
   (only ever called on non-negative values, so no live bug). Fixed: one
@@ -4373,7 +4373,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   other two.
 - [x] **254. The readout delay was a fixed config value (default −1.0) that
   was wrong on every session checked.** [measured 2026-09-27/28 against
-  `ab49d4e`, one sequence per session, `calibrate_delay`'s sweep on the
+  `9760af5`, one sequence per session, `calibrate_delay`'s sweep on the
   whitened, uncompressed calibration scan] Calibrated delays: 20260912xiaokai
   −0.25, 20260915ball −0.15, 20260918ball −0.10, 20260920ball +1.00,
   20260922xiaokai −0.10, 20260924ball +0.35 -- 0.75 to 2 samples from the
@@ -4391,7 +4391,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   intensity ratio 0.305 at −1.0 vs 0.203 at +0.35, frame 5 of Series 4), so
   it has another cause.
 - [x] **257. Repo-wide documentation consistency pass: docs that had drifted
-  from the code.** [2026-09-29, against `a5acd0a`] A scripted cross-check
+  from the code.** [2026-09-29, against `529f187`] A scripted cross-check
   (every backticked path/identifier, CLI flag, `params.*`/`cfg.*` field and
   markdown link/anchor in the READMEs, CLAUDE.md and docs/TODO.md against the
   tree), then a read of each doc against its code. All CLI flags and config
@@ -4417,7 +4417,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   diagram called W the "noise covariance matrix" (it is the whitening matrix)
   and put the readout-delay sweep in `oephase.py` (it is `preprocess.py`'s
   `calibrate_odd_even`/`sweep_delay`); (l) `preprocess/demo.ipynb` no
-  longer ran: `b8e3f6e` (PCA removal) dropped a parameter from
+  longer ran: `063611b` (PCA removal) dropped a parameter from
   `calibrate_odd_even`/`prepare_cal_data`, but cell 7 still passed the old
   `None` (TypeError), and its saved output still listed the pre-2026-09-28
   names (`b0map_hz`, `cc_matrix`, `cc_method`). Fixed and re-executed
@@ -4533,7 +4533,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   repo, including no regression guard for the exact GPU-tensor-ordering
   bug its own docstring says previously destroyed a completed
   reconstruction.** [measured; citation updated 2026-09-22 against
-  `6921c8c` -- `recon/save_result.py` (standalone file) merged into
+  `9eaee07` -- `recon/save_result.py` (standalone file) merged into
   `recon/mslr.py` as the `save_result` function (`:616-653`, same body,
   same CPU/GPU-boundary comment intact at `:617-625`) in the `recon/`
   25-modules-to-7 consolidation; still zero test coverage -- confirmed
@@ -4600,17 +4600,17 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
 - [x] **135. `recon/mslr.py`'s entire `fn_b0map` branch in
   `run_recon` -- including the item-93 `sigma1A` auto-measurement and its
   `ValueError` guard -- has zero test coverage.** [measured; citation
-  updated 2026-09-22 against `6921c8c` -- `reconstruct.py` renamed to
+  updated 2026-09-22 against `9eaee07` -- `reconstruct.py` renamed to
   `recon/mslr.py` in the `recon/` 25-modules-to-7 consolidation; branch now
   `recon/mslr.py:453-488` (`b0map_hz.shape` assert `:456-458`, `ValueError`
   guard `:478-484`, auto-sigma1A power iteration `:485-488`); test file
   renamed to `tests/test_recon_mslr.py`; confirmed all three `sigma1A=`
   call sites (`:134,191,260`) still pass it explicitly and never set
   `fn_b0map`; substance fully unchanged; citation
-  updated 2026-09-16 against `de3d535` -- the branch grew from
-  `:202-227` to `:213-247` after commit `1b4704a`'s r2star_map/t_ref_s
+  updated 2026-09-16 against `4e23f9a` -- the branch grew from
+  `:202-227` to `:213-247` after commit `1b7bb33`'s r2star_map/t_ref_s
   shape-assert block was inserted; citation updated again 2026-09-18
-  against `33d44a4` -- item 213's `recon/hdf5_chunked_io.py` extraction
+  against `aefe126` -- item 213's `recon/hdf5_chunked_io.py` extraction
   shifted it to `:204-240`, substance and test-coverage gap re-confirmed
   unchanged] `tests/test_recon_reconstruct.py` is the only test file
   exercising `run_recon`, and every one of its calls passes `sigma1A`
@@ -4693,7 +4693,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   direct manual exercise (`TE=1ms` against default params correctly
   warns "Minimum achievable TE (32.104 ms) exceeds prescribed TE (1.000
   ms)." and falls back to `te_delay=0.0`). [citation updated 2026-09-22
-  against `6921c8c`: the "zero `pytest.warns` matches" sub-claim is now
+  against `9eaee07`: the "zero `pytest.warns` matches" sub-claim is now
   stale -- a grep finds exactly one hit repo-wide,
   `tests/test_recon_operators_b0.py:453` (`pytest.warns(UserWarning,
   match="not unitary")`, added by the `recon/` restructuring's test
@@ -4723,7 +4723,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   per-sequence try/except to wrap the whole batch-driver body, not just
   the julia subprocess call) has no regression test, despite the pattern
   now being testable without either Julia or GERecon.** [measured; citation
-  updated 2026-09-17 against `ad2fdc4` -- the try/except now spans
+  updated 2026-09-17 against `e5f58a2` -- the try/except now spans
   `run_b0map.py:114-173`, was `:105-162` (unrelated edits above it added
   lines); substance unchanged] All 5
   tests in `tests/test_preprocessing_run_b0map.py` carry a module-level
@@ -4751,7 +4751,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   Resolved 2026-10-09 (backlog sweep): moot -- the cited code was removed or rewritten by the later `preprocess/`/`recon/` restructures.
 - [x] **162. `preprocessing/gre_diagnostics.py`'s `ValueError` guard clauses
   and `main()` have no test coverage** [reworded 2026-09-22 against
-  `6921c8c` -- the "zero test coverage anywhere" claim is now false:
+  `9eaee07` -- the "zero test coverage anywhere" claim is now false:
   `tests/test_preprocessing_ift3.py` exists and imports/tests
   `gre_diagnostics._ift3` in isolation (added when `_ift3` was relocated
   into `gre_diagnostics.py` after `recon/run_rss.py` was deleted in the
@@ -4775,7 +4775,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
 - [x] **163. `recon/operators.py`'s frame-shared `c_phasors`/`b_by_echo`
   tensors -- the fix for a documented real CUDA-OOM bug -- have no
   regression test for the sharing/object-identity property that fix
-  depends on.** [measured; citation updated 2026-09-22 against `6921c8c`
+  depends on.** [measured; citation updated 2026-09-22 against `9eaee07`
   -- `operators_b0.py` merged into `recon/operators.py` in the `recon/`
   25-modules-to-7 consolidation; docstring now `recon/operators.py:397-405`
   (`build_encoding_operator_b0`), `GatheredSenseB0` construction
@@ -4803,7 +4803,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
 - [x] **164. `recon/operators.py`'s `_check_b_weight_row_sums` --
   the detector for a real, documented signal-loss/incoherent-noise bug --
   is never tested actually firing on a bad input.** [measured; citation
-  updated 2026-09-22 against `6921c8c` -- `operators_b0.py` merged into
+  updated 2026-09-22 against `9eaee07` -- `operators_b0.py` merged into
   `recon/operators.py` in the `recon/` 25-modules-to-7 consolidation,
   `_check_b_weight_row_sums` now `recon/operators.py:301-324`; substance
   unchanged, still only the negative case (`test_production_nbins_avoids_row_sum_warning`)
@@ -4830,7 +4830,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   Resolved 2026-10-09 (backlog sweep): closed as covered; the toy-map warning test exists and the item's `nbins=20` real-scale case no longer reproduces.
 - [x] **172. The new per-shot spoiler-cycles randomization and
   `gx_residual` net-kx cancellation (`sequences/ArbEPI.py`/`EPIcal.py`,
-  commit `7af04d4`) has zero test coverage despite real, non-trivial
+  commit `6237867`) has zero test coverage despite real, non-trivial
   arithmetic.** [measured -- verified correct by hand/script this pass,
   but unguarded] `grep -rn "spoil_cycles|gx_residual|spoil_rng" tests/`
   returns nothing. This is exactly the kind of gradient/blip-logic change
@@ -4859,7 +4859,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   of `ETL` parities, and (b) a
   `make_spoilers.py`-level duration/area unit test per item 142.
   Resolved 2026-10-09 (backlog sweep): fixed; `tests/test_spoiler_kspace.py` checks the k-space position after the spoiler for even and odd ETL (ArbEPI and EPIcal, both excitation modes).
-- [x] **173.** Resolved by `150ff82` and `fd7b106`:
+- [x] **173.** Resolved by `6998fd4` and `87f9323`:
   `tests/test_coppe_transfer.py` runs the real `_TRANSFER_SCRIPT` under bash
   against a fake `scp` (checking the prompts reach stderr, the entry files
   install, and the askpass is removed on success and on failure), and
@@ -4870,9 +4870,9 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   The test also guards against `BatchMode=yes` coming back. Item 171 (`-q`
   on the other hops) is separate and still open.
 - [x] **174. `preprocessing/preprocess.py`'s STEP 3 smaps branch --
-  including the new `smooth_sigma_mm` threading added by `0e4e86e` -- has
+  including the new `smooth_sigma_mm` threading added by `48a562e` -- has
   no dedicated test.** [measured, low severity; citation updated
-  2026-09-17 against `ad2fdc4` -- write site shifted from `:341` to
+  2026-09-17 against `e5f58a2` -- write site shifted from `:341` to
   `:375`, substance unchanged] A repo-wide grep confirms
   `tests/test_preprocessing_preprocess.py` has zero references to
   `smaps`/`process_smaps`/`estimate_smaps` -- STEP 3's cache-validity
@@ -4890,7 +4890,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
 - [x] **175. `preprocessing/smaps.py`'s two new Gaussian-smoothing tests
   don't exercise an anisotropic target grid, the one shape of bug the
   physical-mm sigma conversion could plausibly hide.** [measured, low-
-  medium severity; citation updated 2026-09-22 against `6921c8c` --
+  medium severity; citation updated 2026-09-22 against `9eaee07` --
   correction to a mischaracterization: `tests/test_preprocessing_smaps.py:104-142`
   is actually `test_process_smaps_background_is_exactly_zero_after_resize`
   (a resize/background-masking regression test, not a dedicated smoothing
@@ -4899,16 +4899,16 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   real, dedicated smoothing test is only `:145-198`. The
   underlying finding (no anisotropic-grid test for the `sigma_vox`
   conversion) still holds, since both tests use isotropic grids; citation
-  updated 2026-09-17 against `ad2fdc4` -- the
+  updated 2026-09-17 against `e5f58a2` -- the
   `vox_mm`/`sigma_vox` lines shifted again from `:332-333` to `:342-343`
   (the `dd77792` single-calibration rewrite); test file citations
   unchanged, still exactly `:104-142`/`:145-196`; substance unchanged]
-  [citation updated 2026-09-15 against `b701489` -- the
+  [citation updated 2026-09-15 against `255bdf8` -- the
   two tests moved to `tests/test_preprocessing_smaps.py:104-142`/`:145-196`
   (was `:100-133`/`:136-187`) and the `vox_mm`/`sigma_vox` lines moved to
   `smaps.py:332-333` (was `:190-191`) after the surrounding crop/mask
   redesign; substance unchanged] Both new tests (`tests/test_preprocessing_smaps.py:104-142`,
-  `:145-196`, added by `0e4e86e`) use isotropic `fov`/`n_target`
+  `:145-196`, added by `48a562e`) use isotropic `fov`/`n_target`
   (`(0.2,0.2,0.2)`/`(40,40,40)` and `(0.18,0.18,0.18)`/`(91,91,91)`).
   `smaps.py:342-343`'s `vox_mm = np.array(fov) / np.array(n_target) *
   1000; sigma_vox = smooth_sigma_mm / vox_mm` is only meaningfully tested
@@ -4951,9 +4951,9 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   Resolved 2026-10-09 (backlog sweep): fixed in the current tree, with a regression test where the item called for one.
 - [x] **189. `preprocessing/smaps.py`'s new `_default_device()` GPU/CPU
   auto-selection has zero test coverage.** [measured, low severity;
-  citation updated 2026-09-17 against `ad2fdc4` -- shifted by one line to
+  citation updated 2026-09-17 against `e5f58a2` -- shifted by one line to
   `smaps.py:32-46`, substance unchanged]
-  `_default_device()` (`smaps.py:32-46`, added by `b701489`) decides
+  `_default_device()` (`smaps.py:32-46`, added by `255bdf8`) decides
   GPU-vs-CPU dispatch for every real ESPIRiT calibration call via
   `sp.config.cupy_enabled` + `cupy.cuda.runtime.getDeviceCount()`, and is
   now the implicit default (`estimate_smaps(..., device=None)`) for the
@@ -4979,7 +4979,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   dwell-avoidance code (`find_min_feasible_dwell`/
   `_echo_spacing_in_forbidden_band`) has zero test coverage despite real
   physical-safety framing.** [measured; found 2026-09-16 against
-  `de3d535`, commit `de3d535` itself (item 194's fix)] This is a
+  `4e23f9a`, commit `4e23f9a` itself (item 194's fix)] This is a
   substantial feature (+105 lines) motivated by "a genuine hardware-damage
   risk on real scanner gradient coils, not just a modeling nicety, per
   explicit user information" (CLAUDE.md's item-194 paragraph), but
@@ -4999,7 +4999,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
 - [x] **202. `recon/lowres_calib.py` (all five merged calibration-recon
   variants) and `preprocessing/
   r2star_map.py` have zero test coverage.** [measured; citation updated
-  2026-09-22 against `6921c8c` -- all five previously-tracked files
+  2026-09-22 against `9eaee07` -- all five previously-tracked files
   (`lowres_calib_recon.py`, `lowres_calib_recon_b0.py`,
   `lowres_calib_recon_b0complex.py`, `lowres_temporal_stability.py`)
   merged into `recon/lowres_calib.py` in the `recon/` 25-modules-to-7
@@ -5019,8 +5019,8 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   `preprocessing/r2star_map.py`'s functions at all -- a false negative if
   someone greps naively). Substance below unchanged, only file/line
   citations drifted; found 2026-09-16
-  against `de3d535`, commit `42edeb3`; broadened 2026-09-18 against
-  `33d44a4`] No
+  against `4e23f9a`, commit `0a3679c`; broadened 2026-09-18 against
+  `aefe126`] No
   `tests/test_recon_lowres_calib.py`/
   `test_preprocessing_r2star_map.py` exists, and no other test imports
   either module (confirmed by grep). Same "no regression test for
@@ -5034,7 +5034,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   Resolved 2026-10-09 (backlog sweep): moot -- the cited code was removed or rewritten by the later `preprocess/`/`recon/` restructures.
 - [x] **210. `preprocessing/smaps.py`'s `process_smaps`'s own `zero_pad_z`
   parameter (item 203) has no direct test.** [measured, low severity;
-  found 2026-09-17 against `ad2fdc4`] `tests/test_preprocessing_smaps.py`
+  found 2026-09-17 against `e5f58a2`] `tests/test_preprocessing_smaps.py`
   has no test exercising `process_smaps(..., zero_pad_z=True)` directly --
   only the lower-level `resize_to_epi_grid`'s `zero_pad_z` is tested, in
   `tests/test_preprocessing_grid_resize.py` (confirmed via `grep -rn
@@ -5042,12 +5042,12 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   behavior in this file" pattern items 161/174/175/178/189 already
   document for `smaps.py`. [Cross-reference to item 205 corrected
   2026-09-22: `load_smaps()` now *does* expose `zero_pad_z` (commit
-  `5ba6fc5`), it's just still completely untested --
+  `ffcb97a`), it's just still completely untested --
   `tests/test_preprocessing_load_smaps.py` has zero references to
   `zero_pad_z` either.] Low priority on its own, but directly relevant
   to item 205: a test calling `process_smaps(..., zero_pad_z=True)` at the
   EPI-grid target, and one calling `load_smaps(..., zero_pad_z=True)`
-  directly, would lock in commit `5ba6fc5`'s fix and catch a future
+  directly, would lock in commit `ffcb97a`'s fix and catch a future
   regression of the `run_b0map()` silent-fallback bug item 205 originally
   found. Fix: add such tests, ideally alongside item 205's remaining
   `preprocess.py` fix.
@@ -5055,7 +5055,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
 - [x] **212. `recon/run_recon.py`'s `run_cgsense_b0` (the orchestration
   function, not the tested `cg_sense_solve` solver) has zero test
   coverage, matching the established items 129/135 pattern exactly.**
-  [measured; citation updated 2026-09-22 against `6921c8c` --
+  [measured; citation updated 2026-09-22 against `9eaee07` --
   `cg_sense_b0.py` merged into `recon/run_recon.py` in the `recon/`
   25-modules-to-7 consolidation, `run_cgsense_b0` now `recon/run_recon.py:497`;
   `grep -rn run_cgsense_b0 tests/` still finds zero hits; substance
@@ -5076,12 +5076,12 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
 - [x] **216. `tests/test_recon_operators_b0.py` builds its `omega` sampling
   mask from an unseeded `torch.rand()` in four tests, unlike every other
   random tensor in the file -- genuinely flaky, reproduced directly this
-  pass.** [measured; citation updated 2026-09-22 against `6921c8c` -- all
+  pass.** [measured; citation updated 2026-09-22 against `9eaee07` -- all
   four line numbers drifted +1 from the `recon/` restructuring's test-file
   churn: `:175` (was `:174`), `:202` (was `:201`), `:251` (was `:250`),
   `:292` (was `:291`); substance fully unchanged -- still 4 unseeded
   `torch.rand(Nx,Ny,Nz,...)` calls, no `torch.manual_seed`/generator
-  anywhere in the file; found and reproduced 2026-09-18 against `33d44a4`]
+  anywhere in the file; found and reproduced 2026-09-18 against `aefe126`]
   `test_build_encoding_operator_b0_matches_manual_per_frame_construction`
   (`:202`), `test_r2star_zero_map_matches_phase_only_operator` (`:251`),
   and two more (`:175`, `:292`) all build their sampling mask via
@@ -5118,7 +5118,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   `:251`, `:292`).
   Resolved 2026-10-09 (backlog sweep): re-checked against the current tree; already fixed (or covered by tests) by earlier work.
 - [x] **230. `preprocessing/smaps.py`'s `load_smaps()` `zero_pad_z`
-  parameter has zero test coverage.** [measured] Commit `5ba6fc5` gave
+  parameter has zero test coverage.** [measured] Commit `ffcb97a` gave
   `load_smaps()` a real, behavior-changing `zero_pad_z` parameter (see
   item 205's partial resolution above), but `grep -n zero_pad_z
   tests/test_preprocessing_load_smaps.py` finds nothing, and no other test
@@ -5127,13 +5127,13 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   `zero_pad_z` parameter -- `load_smaps`'s parameter didn't exist yet when
   item 210 was written. Fix: add a test mirroring
   `tests/test_preprocessing_grid_resize.py`'s real-5.4mm-config test, but
-  through `load_smaps()` itself, to lock in commit `5ba6fc5`'s fix and
+  through `load_smaps()` itself, to lock in commit `ffcb97a`'s fix and
   catch a future regression of the `run_b0map()` silent-fallback bug item
   205 originally found.
   Resolved 2026-10-09 (backlog sweep): moot -- the cited code was removed or rewritten by the later `preprocess/`/`recon/` restructures.
 - [x] **256. `recon/utils.py`'s `tsnr_report` builds a separate object mask
   for each input, so its numbers aren't comparable across runs.**
-  [measured 2026-09-28, `20260924ball`, against `3f3277e`] Each file gets
+  [measured 2026-09-28, `20260924ball`, against `0bba28c`] Each file gets
   `object_mask(img, thresh_frac)`, which thresholds at a fraction of *that
   file's* own maximum. The three RSS runs of one static phantom got masks
   of 5603, 4725 and 13100 voxels. The no-fat-sat run's larger mask came
@@ -5203,17 +5203,17 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   real `preprocessing` extras venv (`uv sync --extra test --extra
   preprocessing`): both `test_build_omegas_marks_scheduled_locations` and
   `test_build_echo_times_places_values_at_scheduled_locations` pass.
-- [x] **59.** Resolved by `1ebb2bb`: `rampsampepi2cart` now allocates `dc`
+- [x] **59.** Resolved by `30f7873`: `rampsampepi2cart` now allocates `dc`
   with `dtype=np.result_type(dco, dce)` instead of hardcoded `complex`
   (complex128).
-- [x] **60.** Resolved by `1ebb2bb`: `EPIcal.py`'s shot loop is now
+- [x] **60.** Resolved by `30f7873`: `EPIcal.py`'s shot loop is now
   `range(-params.Ndummyshots, params.Nshots)` with `is_dummy = shot < 0`,
   0-based like the rest of the repo. Confirmed `shot` is used for nothing
   else in the loop body before making the change.
-- [x] **71.** Resolved by item 43's fix in `1ebb2bb`: `trap4ge.flat_area`
+- [x] **71.** Resolved by item 43's fix in `30f7873`: `trap4ge.flat_area`
   is now always kept correct, so this is no longer a live prerequisite
   gating a future item-17 `crt` revert -- it's simply fixed.
-- [x] **72(a).** Resolved by `1ebb2bb`: `sequences/deGRE.py` now reads
+- [x] **72(a).** Resolved by `30f7873`: `sequences/deGRE.py` now reads
   `pe2_steps[iZ - 1]`, dropping the dead `max(0, ...)`.
 - [x] **73.** Resolved: deleted the `pcount` parameter from both
   `patches2img` and `patchSVST` (confirmed no caller -- production or
@@ -5225,7 +5225,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   duplication was a second *implementation*, not just an unused
   parameter.
 - [x] **89.** Fully resolved (the `estimate_spectral_norm`/`poweriter`
-  half was already fixed by `1ebb2bb`, item 76). `GatheredSenseB0` now
+  half was already fixed by `30f7873`, item 76). `GatheredSenseB0` now
   `class GatheredSenseB0(GatheredSense)`, delegating to
   `GatheredSense._apply`/`_apply_adjoint` (via `super()._apply(x *
   self.c_phasors[il])` / `super()._apply_adjoint(y * b_il)`) for the
@@ -5311,7 +5311,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
 - [x] **117. `preprocessing/preprocess.py`'s STEP 3 duplicates
   `smaps.py`'s `load_smaps()` caching logic instead of calling it, and the
   duplicate is already narrower and drifting.** [verify; citation updated
-  2026-09-22 against `6921c8c` -- `smooth_sigma_mm` threading citation
+  2026-09-22 against `9eaee07` -- `smooth_sigma_mm` threading citation
   drifted `:341`->`:375`; `recon_frames.py:76` (the "used by" citation
   below) is stale -- that file was deleted outright in the `recon/`
   25-modules-to-7 consolidation, and `load_smaps()` today has exactly one
@@ -5321,13 +5321,13 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   still cites the now-deleted `recon_frames.py` -- same class of drift,
   fix together; substance of the core duplication finding fully unchanged]
   [verify; citation updated
-  2026-09-17 against `ad2fdc4` -- STEP 3 shifted from `:323-353` to
+  2026-09-17 against `e5f58a2` -- STEP 3 shifted from `:323-353` to
   `:352-388` and its `Nvcoils` check from `:330` to `:364` after the
   `dd77792` smaps.py rewrite (single-calibration projection design);
   substance unchanged, sharpened further by item 206 (Correctness section
   above), found the same
   pass] [verify; citation updated
-  2026-09-15 against `b701489` -- item 41's `Nvcoils` check moved to
+  2026-09-15 against `255bdf8` -- item 41's `Nvcoils` check moved to
   `smaps.py:386-392` (was `:244-250`) after the crop/mask/GPU/smoothing
   redesign; substance unchanged] `preprocess()`'s
   STEP 3 (`preprocess.py:352-388`) hand-rolls the same "check cached
@@ -5350,9 +5350,9 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   complete cache (with `smaps_degre`/`emap_degre`) on the very first run
   rather than deferring that to a later backfill.
 
-  **Sharpened 2026-09-12** (`ecb8f2f`): `smaps.py`'s new
+  **Sharpened 2026-09-12** (`0510ce8`): `smaps.py`'s new
   edge-smoothing feature (`process_smaps`'s `smooth_sigma_mm` parameter,
-  added by `0e4e86e`) makes this duplication concretely worse, not just
+  added by `48a562e`) makes this duplication concretely worse, not just
   theoretically riskier. `preprocess.py`'s STEP 3 is now a **fourth**
   call site (on top of `load_smaps`'s three) that has to be kept in sync
   with `process_smaps`'s growing signature by hand -- `preprocess.py:341`
@@ -5372,9 +5372,9 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   Resolved 2026-10-09 (backlog sweep): moot -- the cited code was removed or rewritten by the later `preprocess/`/`recon/` restructures.
 - [x] **118. `sample/pd_sample.py`'s `dtype` parameter
   (`'logical'`/`'double'`/`'complex'`) is dead in production and
-  untested.** [measured; citation updated 2026-09-21 against `e04d9aa` --
+  untested.** [measured; citation updated 2026-09-21 against `b89cc43` --
   shifted from `:389-394` to `:390-395`, substance unchanged; citation
-  updated 2026-09-17 against `ad2fdc4` -- shifted from `:295-300` to
+  updated 2026-09-17 against `e5f58a2` -- shifted from `:295-300` to
   `:389-394`, substance unchanged] `pd_sample`'s `dtype` branch (`:390-395`) is only
   ever called with the default `'logical'` throughout the codebase
   (`gen_sampling_masks.py` never passes `dtype=`), and
@@ -5390,7 +5390,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   across the remaining batch drivers; the "inner" per-recon duplication it
   used to also describe no longer has a home, but a smaller-scoped version
   of the same duplication class re-emerged inside `recon/run_recon.py`
-  itself.** [measured; substantially narrowed 2026-09-22 against `6921c8c`
+  itself.** [measured; substantially narrowed 2026-09-22 against `9eaee07`
   -- `run_rss.py`, `run_cg_sense.py`, and `run_recon_sigpy.py` (the three
   files carrying this item's "inner" duplication: shared `set_seq_paths`/
   `load_seq_params`/`recon_frames`/`save_recon_nifti` pattern) were deleted
@@ -5423,7 +5423,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
 - [x] **145. `recon/`'s `_complex_randn` test helper is still duplicated
   verbatim in two test files, despite the `recon/`-side copies
   deduplicating naturally as a side effect of the module consolidation.**
-  [measured, low severity; citation updated 2026-09-22 against `6921c8c`
+  [measured, low severity; citation updated 2026-09-22 against `9eaee07`
   -- the `recon/`-side half of this finding is **resolved**: the two
   script copies (`sweep_time_segments.py`, `benchmark_b0_cost.py`) merged
   into `recon/analysis.py`, and the merge naturally deduplicated into a
@@ -5480,7 +5480,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   `smaps_ArbEPI_sigpy.h5` cache-path construction is duplicated in three
   places within the merged file, plus a fourth, independent inline read.**
   [measured, low severity;
-  citation updated 2026-09-22 against `6921c8c` -- `run_b0_recon.py`,
+  citation updated 2026-09-22 against `9eaee07` -- `run_b0_recon.py`,
   `validate_against_mslr.py` (now `recon/analysis.py`'s `validate`), and
   `cg_sense_b0.py` all merged into `recon/run_recon.py`/`recon/analysis.py`
   in the `recon/` 25-modules-to-7 consolidation, but none of the three
@@ -5495,11 +5495,11 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   pattern too, using a bare `h5py.File(fn_ksp,'r')` inline read with no
   fallback -- a third distinct omega/path-loading implementation now
   coexists alongside the shared `_load_omega` helper (see item 186); citation
-  updated 2026-09-21 against `e04d9aa` -- the `run_b0_recon.py`
+  updated 2026-09-21 against `b89cc43` -- the `run_b0_recon.py`
   citation below (still quoted as `:72-73`) had already drifted to `:101-102`
   by the time of the very next paragraph's own `:101` reference, apparently
   missed by every "citation updated" pass since; corrected here, substance
-  unchanged; citation updated 2026-09-17 against `ad2fdc4` -- the brand-new
+  unchanged; citation updated 2026-09-17 against `e5f58a2` -- the brand-new
   `recon/cg_sense_b0.py:129` (`fn_ksp = os.path.join(recon_dir,
   f'{seqname}_epi_zf.h5')`) re-derives this exact path pattern too, despite
   it already being centralized as `SeqPaths.recon`
@@ -5536,7 +5536,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   independent, no-fallback implementation has now joined the pair.**
   [measured, low severity -- not a live bug, item 74 already fixed the
   correctness issue in every copy; citation updated 2026-09-22 against
-  `6921c8c` -- `run_b0_recon.py` and `cg_sense_b0.py` both merged into
+  `9eaee07` -- `run_b0_recon.py` and `cg_sense_b0.py` both merged into
   `recon/run_recon.py` in the `recon/` 25-modules-to-7 consolidation.
   `main_mslr_ref`'s local `_load_omega_broadcast`
   (`recon/run_recon.py:192-215`) is now explicitly justified in its own
@@ -5629,7 +5629,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   number sits uncomfortably close to 0.3 despite clearing the band by more
   than the margin, or vice versa.
 - [x] **195.** Resolved 2026-09-15: `sample/pd_sample.py`'s calibration
-  region (`8efa7dd`, "redefine calibration region as a per-axis
+  region (`fa9078d`, "redefine calibration region as a per-axis
   kmax-fraction rectangle") sized `calib_mask` as a *fixed fraction of
   k-space* (`side_frac**2 * Ny*Nz` pixels), independent of `accel`/
   `target_samples` -- a deliberate change at the time, but a real
@@ -5651,11 +5651,11 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
 
   Fixed by `_calib_side_frac(target_samples, nx, ny, calib_frac)`: derives
   the rectangle's per-axis side fraction from `calib_frac * target_samples
-  / (nx*ny)` (restoring the *original* pre-`8efa7dd` semantics --
+  / (nx*ny)` (restoring the *original* pre-`fa9078d` semantics --
   `calib_frac` = fraction of the R-dependent sample budget, not of
-  k-space -- see `2a7ec06`, which `8efa7dd` had superseded) instead of
+  k-space -- see `2a7ec06`, which `fa9078d` had superseded) instead of
   treating `calib_frac` itself as the rectangle's side fraction. Keeps
-  `8efa7dd`'s rectangle *shape* (and its real seed-rejection-sampling
+  `fa9078d`'s rectangle *shape* (and its real seed-rejection-sampling
   fix, item 193, which is independent of region shape) -- only how the
   rectangle's *size* is computed changes. Verified: at the same 0.8mm/R~94
   config, `pd_calib_frac=0.2` (the actual default, no override needed
@@ -5676,10 +5676,10 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   independently reconfirmed the same fix direction from a concurrent
   session): `preprocessing/lowres_calib_recon.py`'s `_load_chunked`
   duplicated `recon/reconstruct.py`'s `_load_array` chunking algorithm.
-  [measured, low severity; found 2026-09-16 against `de3d535`, commit
-  `42edeb3`; citation updated 2026-09-17 against `ad2fdc4` --
+  [measured, low severity; found 2026-09-16 against `4e23f9a`, commit
+  `0a3679c`; citation updated 2026-09-17 against `e5f58a2` --
   `lowres_calib_recon.py` moved from `preprocessing/` to `recon/`, commit
-  `8f90cd7`, mooting the original cross-package-coupling objection to
+  `75a6dd3`, mooting the original cross-package-coupling objection to
   fixing this, since both functions now live in the same `recon/`
   package] Both implemented identical "read chunk-by-chunk along the last
   axis when `d.chunks[-1] < d.shape[-1]`" logic to avoid the documented
@@ -5735,7 +5735,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   `run_recon` and its own sibling `main_mslr_ref`, rather than reusing
   them -- a broader and more concrete instance of the pattern items
   130/165/133/188 already track piecemeal.** [measured; citation updated
-  2026-09-22 against `6921c8c` -- `cg_sense_b0.py`, `reconstruct.py`, and
+  2026-09-22 against `9eaee07` -- `cg_sense_b0.py`, `reconstruct.py`, and
   `run_b0_recon.py` all merged into `recon/mslr.py`/`recon/run_recon.py`
   in the `recon/` 25-modules-to-7 consolidation. **Point 1
   (`_nominal_te_s`) is now RESOLVED**: it's a single shared function at
@@ -5862,7 +5862,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   certainly an inert no-op in practice, but an undocumented inconsistency
   with the plain calib-recon path, which loads smaps
   directly with no such step.** [measured, low severity; citation updated
-  2026-09-22 against `6921c8c` -- `lowres_calib_recon.py`,
+  2026-09-22 against `9eaee07` -- `lowres_calib_recon.py`,
   `lowres_calib_recon_b0.py`, and `lowres_calib_recon_b0complex.py` all
   merged into `recon/lowres_calib.py` in the `recon/` 25-modules-to-7
   consolidation. The plain path (`_recon_one`, `:387`+) still loads smaps
@@ -5872,7 +5872,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   (`run_b0complex_corrected_calib_recon`) does the same at `:813-814` --
   same inconsistency, same three functions, now in one file; found
   2026-09-18
-  against `33d44a4`] `process_smaps` (`preprocessing/smaps.py:347-352`)'s
+  against `aefe126`] `process_smaps` (`preprocessing/smaps.py:347-352`)'s
   own step 4 already divides by the cross-coil RSS so `sum_c|s_c|^2 == 1`
   at every voxel inside its object mask (`== 1` exactly by construction,
   not just "`<= 1`" as `lowres_calib_recon.py`'s own module docstring
@@ -5911,7 +5911,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
 - [x] **218. `recon/lowres_calib.py`'s B0complex driver function
   duplicates essentially all of its B0 sibling
   driver, not just the operator-building helper its own docstring already
-  discusses.** [measured; citation updated 2026-09-22 against `6921c8c` --
+  discusses.** [measured; citation updated 2026-09-22 against `9eaee07` --
   both files merged into `recon/lowres_calib.py` in the `recon/`
   25-modules-to-7 consolidation. Re-diffed directly: `run_b0_corrected_calib_recon`
   (`:548-661`) and `run_b0complex_corrected_calib_recon` (`:781-944`) still
@@ -5922,7 +5922,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   verbatim, with only R2*-specific logic genuinely new; `main_b0`
   (`:662`)/`main_b0complex` (`:945`) still share the same duplicated
   `out_dir`/`os.makedirs` pattern -- now more glaring since both live in
-  the same 1000+-line file; found 2026-09-17 against `33d44a4`, the commit
+  the same 1000+-line file; found 2026-09-17 against `aefe126`, the commit
   that added this file] The module docstring is explicit about *not*
   reusing `build_encoding_operator_b0` and about *not* copying the
   exploratory branch's operator-construction call verbatim -- but says
@@ -5963,7 +5963,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
 - [x] **219. `recon/mslr.py`'s `run_recon` already implements the
   exact power-iteration sigma1A estimate `main_mslr_local` was
   forced to duplicate, gated behind a restriction whose stated rationale
-  doesn't hold.** [measured; citation updated 2026-09-22 against `6921c8c`
+  doesn't hold.** [measured; citation updated 2026-09-22 against `9eaee07`
   -- **now fully independently verifiable again**: `run_mslr_local.py`
   (previously untracked/gitignored, uncheckable) is now committed as
   `main_mslr_local` inside tracked `recon/run_recon.py` in the `recon/`
@@ -6016,7 +6016,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
 - [x] **221. `recon/lowres_calib.py`'s `temporal_stability`
   fancy-indexes the same masked array twice instead of reusing the first
   result.** [measured, low severity; citation updated 2026-09-22 against
-  `6921c8c` -- `lowres_temporal_stability.py` merged into
+  `9eaee07` -- `lowres_temporal_stability.py` merged into
   `recon/lowres_calib.py` in the `recon/` 25-modules-to-7 consolidation;
   substance unchanged] `temporal_stability()` computes `voxels = img[mask]` at
   `recon/lowres_calib.py:1032` (`[Nvox, Nframes]`, used for
@@ -6035,13 +6035,13 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
 - [x] **223. `preprocessing/run_b0map.py`'s `run_b0map()` has no
   caching/skip logic for its own primary output, unlike every other
   expensive cacheable artifact in this pipeline.** [measured; citation
-  updated 2026-09-22 against `6921c8c` -- line drift only, substance fully
+  updated 2026-09-22 against `9eaee07` -- line drift only, substance fully
   live: `subprocess.run(...)` call still effectively at `run_b0map.py:114`,
   the per-sequence try body now spans `:113-171` (was `:114-172`);
   `smaps.py`'s analogous cache-validity guard drifted `:495-502`->`:510-517`;
   still zero matches for `os.path.exists(output_path)` in `run_b0map.py`;
   found
-  2026-09-21 against `e04d9aa`] `run_b0map()`'s per-sequence body
+  2026-09-21 against `b89cc43`] `run_b0map()`'s per-sequence body
   (`run_b0map.py:113-171`) unconditionally calls `subprocess.run([julia_bin,
   ..., output_path, ...], check=True)` (`:114-121`) every time it runs for a
   given `seqname` -- there is no `os.path.exists(output_path)` check
@@ -6081,7 +6081,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   Resolved 2026-10-09 (backlog sweep): moot -- the cited code was removed or rewritten by the later `preprocess/`/`recon/` restructures.
 - [x] **244. `sequences/ArbEPI.py` and `sequences/EPIcal.py` duplicate a
   near-verbatim ~15-line per-shot spoiler-draw/fat-sat/RF-spoiling
-  block.** [measured 2026-09-23 against `100056a`] The sequence (draw
+  block.** [measured 2026-09-23 against `8826101`] The sequence (draw
   `cx,cy,cz` via `spoil_rng.uniform(...)`, derive `x_scale`/`y_scale`/
   `z_scale`, add the fat-sat+spoiler block, compute quadratic RF-spoiling
   phase and increment `rf_count`) is copied essentially unchanged between
@@ -6097,7 +6097,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   Resolved 2026-10-09 (backlog sweep): fixed; the spoiler-draw / fat-sat / RF-spoil block now lives in `lib/shot_start.py`, used by ArbEPI and EPIcal. `.seq` output byte-identical for a fixed rng.
 - [x] **245. `sample/pd_sample.py`'s `pd_sample()` re-clamps a value
   `_calib_side_frac` already guarantees is clamped.** [measured 2026-09-23
-  against `100056a`] `side_frac = _calib_side_frac(target_samples, nx, ny,
+  against `8826101`] `side_frac = _calib_side_frac(target_samples, nx, ny,
   calib_frac)` ... `rho_calib = min(max(side_frac, 0.0), 0.999)`
   (`sample/pd_sample.py:319`). `_calib_side_frac` already guarantees its
   return value is in `[0, 0.999]` (`math.sqrt(...)` of a non-negative
@@ -6115,7 +6115,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   [resolved 2026-09-27: config.py was removed in the `preprocess/`
   restructure; the new `preprocess.preprocess.PreprocessConfig` has none of
   the seven fields.]
-  [measured 2026-09-23 against `100056a`: repo-wide grep for
+  [measured 2026-09-23 against `8826101`: repo-wide grep for
   `cfg.<field>`/`config.<field>` patterns, including in
   `recon/lowres_calib.py` (the one `recon/` module that still takes
   `cfg: PreprocessingConfig`, via `_recon_one`, which only reads
@@ -6139,7 +6139,7 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   anywhere in the current tree -- only its own unit test exercises it.**
   [resolved 2026-09-27: deleted with its test in the `preprocess/`
   restructure; recon/solvers.py's `cg` is the CG implementation.]
-  [measured 2026-09-24 against `3ab2854`] `grep -rn "cg_sense\|_fftc\|
+  [measured 2026-09-24 against `66a6c4d`] `grep -rn "cg_sense\|_fftc\|
   _ifftc" --include=*.py .` (excluding the module's own definitions)
   shows the only caller of `cg_sense()` is
   `tests/test_preprocessing_cg_sense.py`; `_fftc`/`_ifftc` have no
