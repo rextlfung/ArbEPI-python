@@ -543,7 +543,7 @@ margin to shorten TE by ~0.9 ms. `blip_slew=105` was a deliberate
 ride-the-line choice (explicit user decision) leaving only ~0.2% margin
 to the 80% limit on that protocol (`blip_slew=100` measured 78.3% at min
 TE 35.10 ms). The 2026-09-15 switch to a 2.4 mm, 90x90x60, R=6, ETL=60,
-TE 30 ms protocol (`0b9c25f`) kept these slews without re-sweeping, and
+TE 30 ms protocol (`946aeeb`) kept these slews without re-sweeping, and
 ArbEPI peaked around 70% there. **Re-swept 2026-09-30** for the current
 default protocol (same 2.4 mm 90x90x60, now R=10, ETL=54, water
 excitation, 2-6 cycles/voxel spoilers; explicit user request: fastest
@@ -1146,7 +1146,7 @@ iterations; for PGM that is exactly the longer run (`test_run_sense_init_continu
 **Chunked data consistency** (`--dc-chunk FRAMES`, `solvers.ChunkedDataFidelity`,
 2026-10-20, user request: 1.6 mm run C, 516 frames, 23 coils, 136 x 136 x 44, did
 not fit one local scale of PGM on a card with 38 GB free to us -- other users held
-9.6 GB -- on `910ab17` either, #55's lighter SVD included, because the limit was not
+9.6 GB -- on `e5a001c` either, #55's lighter SVD included, because the limit was not
 the patch step: 9^3 and 13^3 patches both failed in the first iteration at the same
 35.7 GB allocated). The data-consistency term held the series' k-space, A x and the
 residual on the device, Nc / R = 2.3 image series each (7.7 GB). With `--dc-chunk` the
