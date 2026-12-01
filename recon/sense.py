@@ -18,7 +18,7 @@ MU is relative to the data term's curvature (A normalized to unit norm), so it
 means the same for every reg.
 
     UV_PROJECT_ENVIRONMENT=.venv-recon uv run --extra recon python -m recon.sense <datdir> <seqname> --reg mslr \\
-        --patch 6 6 6 --stride 3 3 3 [--B0 [--R2star]] [--frames 0,1,2] [--niter 200]
+        --patch 6 6 6 [--B0 [--R2star]] [--frames 0,1,2] [--niter 200]
 
 Reads <datdir>/recon/<seqname>_preprocessed.h5 (preprocess/'s output: k-space,
 sensitivity, B0 and R2* maps) and writes <datdir>/recon/sense_<reg>[_b0|_b0r2star]/
@@ -145,7 +145,7 @@ def run_sense(
     lambda_global: float | None = None,
     mom: str = "fpgm",
     conv_tol: float = 1e-5,
-    cycle_spin_seed: int | None = None,
+    cycle_spin_seed: int | None = 0,
     fn_init: str | None = None,
     dc_chunk: int | None = None,
     normalize_operator: bool = True,
@@ -199,8 +199,10 @@ def run_sense(
     factor R, since incoherent aliasing needs stronger regularization than
     noise alone.
 
-    cycle_spin_seed (mslr): when not None, every prox shifts each local scale's
-    patch grid randomly (cycle spinning, `MultiScaleLowRank`), seeded.
+    cycle_spin_seed (mslr): every prox shifts each local scale's patch grid by one
+    random shift (cycle spinning, `MultiScaleLowRank`), seeded by this; on by
+    default (seed 0). None keeps the grid fixed. patch_sizes/strides are then meant
+    to be non-overlapping (stride = patch).
 
     fn_init (mslr): a recon .h5 of the same frames and scales (its `X`) to start
     from instead of A^H y, i.e. to run more iterations of an earlier result. PGM
@@ -774,15 +776,16 @@ def _cli() -> None:
         nargs="+",
         action="append",
         metavar="N",
-        help="stride per --patch, same format (default: 3 3 3 for the default patch)",
+        help="stride per --patch, same format (default: the patch size, no overlap)",
     )
     lr.add_argument(
         "--lambda-global", type=float, default=None, help="default: acceleration factor R"
     )
     lr.add_argument(
         "--cycle-spin",
-        action="store_true",
-        help="shift every patch grid randomly each iteration (use with non-overlapping strides)",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="shift every local patch grid by one random shift each iteration",
     )
     lr.add_argument("--cycle-spin-seed", type=int, default=0)
     lr.add_argument(
@@ -841,7 +844,7 @@ def _cli() -> None:
         with h5py.File(os.path.join(a.datdir, "recon", f"{a.seqname}_preprocessed.h5"), "r") as f:
             shape = f["ksp_epi_zf"].shape[:3]
         patches, strides = (
-            (a.patch, a.stride) if a.patch else ([["6", "6", "6"]], [["3", "3", "3"]])
+            (a.patch, a.stride) if a.patch else ([["6", "6", "6"]], a.stride)
         )
         patch_sizes, strides = _parse_patches(patches, strides, shape)
         kwargs.update(
