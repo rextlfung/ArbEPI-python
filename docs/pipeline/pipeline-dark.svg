@@ -387,7 +387,7 @@
 <path d="M960 2172 V3047" class="flow" marker-end="url(#ah)"/>
 <rect x="55" y="3049" width="1030" height="84" rx="12" class="chip "/>
 <text x="69" y="3071" class="t-mono-b">&lt;datdir&gt;/recon/</text>
-<text x="69" y="3087" class="t-mono-s">rss/&lt;seq&gt;_recon.nii.gz + .json</text>
+<text x="69" y="3087" class="t-mono-s">rss/&lt;seq&gt;_recon.h5 + .nii.gz + .json</text>
 <text x="69" y="3103" class="t-mono-s">sense_&lt;reg&gt;[_b0 | _b0r2star]/&lt;seq&gt;_recon.h5 + .nii.gz + .json</text>
 <text x="69" y="3119" class="t-text">.nii.gz: magnitude image for viewing · .json: every setting, acceleration factor, σ1(A), runtime · .h5: complex image and per-iteration solver traces</text>
 <path d="M470 3133 V3215" class="flow"/>

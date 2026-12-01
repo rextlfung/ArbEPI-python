@@ -708,7 +708,7 @@ def draw(d):
     out_h = 84
     d.tag(55, out_y, 1085 - 55, out_h, [
         ('mono-b', '<datdir>/recon/'),
-        ('mono-s', 'rss/<seq>_recon.nii.gz + .json'),
+        ('mono-s', 'rss/<seq>_recon.h5 + .nii.gz + .json'),
         ('mono-s', 'sense_<reg>[_b0 | _b0r2star]/<seq>_recon.h5 + .nii.gz + .json'),
         ('text', '.nii.gz: magnitude image for viewing · .json: every setting, acceleration '
                  'factor, σ1(A), runtime '

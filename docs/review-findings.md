@@ -6426,4 +6426,6 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   `plot_one_tr`'s TE marker is measured from the RF center on an axis that
   starts at the block start, so it reads 32.3 ms for a 30 ms TE. (h) The pipeline
   diagram has no notebooks, `analyze.compare`, `report` or `score`.
-  (i) `python -m analyze` has no way to read the TR from the files.
+  (i) `python -m analyze` has no way to read the TR from the files. (j) `recon/demo.ipynb`'s
+  settings cell and CLI list were edited without re-running it (the GPU was busy);
+  its saved outputs are the earlier ones.
