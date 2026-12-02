@@ -27,8 +27,8 @@ uv run python -m analyze --recon <datdir>/recon/sense_mslr_b0/<seq>_recon.h5 \
 ```
 
 - `--onsets` are seconds from the first frame kept; `--n-discard` drops
-  further leading frames (the sequence's own warm-up frames are not in the
-  file).
+  further leading frames (the sequence's own warm-up frames are skipped by
+  `recon.sense` unless it was run with `--include-warmup`).
 - `--scales`: `sum` (the summed image, default), component indices
   (`--reg mslr` runs), or `all` (the sum and every component).
 - `--mask`: `auto` (FSL `bet` if on `PATH`, else `brainextractor`), `fsl`,
