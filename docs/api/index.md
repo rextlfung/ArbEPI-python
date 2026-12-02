@@ -1,6 +1,6 @@
 # API reference
 
-Generated from docstrings. Modules that need `torch`, GERecon, sigpy or SNAKE
+Generated from docstrings. Modules that need `torch`, GERecon or sigpy
 are imported with those packages mocked, so signatures and docstrings appear
 but nothing is executed.
 

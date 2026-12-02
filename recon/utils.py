@@ -216,14 +216,12 @@ def load_and_gather_ksp_host(
 def save_result(
     fn_base: str, result: "ReconResult", fov: tuple[float, float, float], **extra_attrs
 ) -> None:
-    """Write <fn_base>.h5 (complex image, per-scale components, sampling mask,
-    cost traces) and <fn_base>.nii.gz + .json (magnitude image, settings).
+    """Write <fn_base>.h5 (complex image, per-scale components, cost traces) and <fn_base>.nii.gz + .json (magnitude image, settings).
     The .h5 is written first, so a finished run is saved even if the rest fails."""
     X_recon_np = result.X_recon.detach().cpu().numpy()
     with h5py.File(f"{fn_base}.h5", "w") as f:
         f.create_dataset("X_recon", data=X_recon_np)
         f.create_dataset("X", data=result.X.detach().cpu().numpy())
-        f.create_dataset("omega", data=result.omega.detach().cpu().numpy())
         f.create_dataset("dc_costs", data=np.asarray(result.dc_costs))
         f.create_dataset("reg_costs", data=np.asarray(result.reg_costs))
         f.create_dataset("restarts", data=np.asarray(result.restarts, dtype=bool))

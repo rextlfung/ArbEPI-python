@@ -182,7 +182,8 @@ kept too.
    density-compensated; separate trajectories for odd and even echoes, shifted by
    the calibrated delay), apply the odd/even correction, and scatter each (shot,
    echo) into its (ky, kz) slot of the zero-filled grid. `--grid-method`
-   picks the regridding: `spline` (the default; cubic spline on a 2x oversampled
+   picks the regridding (the functions in `epi_gridding.py` default to the same):
+   `spline` (the default; cubic spline on a 2x oversampled
    grid, ~10x faster, and 0.24% vs 2-3% error on a synthetic ramp; needs even Nx)
    or `nufft` (density-compensated). A cache gridded with one is not reused for the other.
 5. **Noise**: the noise-scan readouts go through the same gridding and correction,

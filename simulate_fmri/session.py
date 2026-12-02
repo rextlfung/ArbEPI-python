@@ -37,10 +37,7 @@ What goes into the data (forward.py has the signal equation):
   after its own delay, at 3% of the signal; and physiological noise
   (physio.py). All updated at every excitation.
 
-SNAKE-fMRI supplies the phantom (BrainWeb tissue maps, resampling). Its acquisition
-engine is not used here: it has no field map (by design, see SNAKE's FAQ), and
-models one Cartesian sample grid. ideal.simulate keeps that engine for the
-ideal mode.
+The phantom (BrainWeb tissue maps, or an analytic one) is phantom.py's.
 """
 
 from __future__ import annotations
@@ -55,7 +52,6 @@ import numpy as np
 import torch
 from numpy.typing import NDArray
 from scipy.special import erf
-from snake.core.phantom import PropTissueEnum
 
 from preprocess.utils import SIM_DATASET, create_simulated_archive, write_simulated_archive
 
@@ -71,8 +67,7 @@ from .forward import (
     epi_readouts,
     gre_kspace,
 )
-from .handlers import ellipsoid_mask
-from .phantom import Anatomy, brainweb_anatomy, ellipsoid_anatomy, place_fov
+from .phantom import Anatomy, Prop, brainweb_anatomy, ellipsoid_anatomy, ellipsoid_mask, place_fov
 from .physio import PhysioConfig, physio
 from .protocol import load_protocol
 from .task import MOTOR_DELAY_S, VISUAL_DELAY_S, block_paradigm, bold_response
@@ -214,9 +209,7 @@ def _build_scan(
     fine = grid.fine_shape
     phantom = anatomy.phantom
     on_grid = phantom.resample(
-        new_affine=affine.astype(np.float32), new_shape=fine, mode='constant',
-        n_jobs=len(phantom.masks),
-    )
+        new_affine=affine.astype(np.float32), new_shape=fine, mode='constant')
     masks = torch.as_tensor(np.clip(on_grid.masks, 0, 1), dtype=torch.float32, device=device)
     labels = tuple(str(name) for name in phantom.labels)
 
@@ -239,11 +232,11 @@ def _build_scan(
 
     props = phantom.props
     mag = torch.stack([
-        float(props[i, PropTissueEnum.rho])
-        * steady_state(flip, tr_s, float(props[i, PropTissueEnum.T1]) / 1e3) * masks[i]
+        float(props[i, Prop.rho])
+        * steady_state(flip, tr_s, float(props[i, Prop.T1]) / 1e3) * masks[i]
         for i in range(len(labels))
     ])
-    r2s = torch.as_tensor(1e3 / props[:, PropTissueEnum.T2s], dtype=torch.float32, device=device)
+    r2s = torch.as_tensor(1e3 / props[:, Prop.T2s], dtype=torch.float32, device=device)
 
     smaps = coil_maps(coords_mm, cfg.n_coils, cfg.coils_per_ring)
     for a, off in enumerate(k_offset):
@@ -260,8 +253,8 @@ def t1w_image(scan: _Scan, props: NDArray) -> torch.Tensor:
     flip = torch.tensor(math.radians(T1W_FLIP_DEG))
     image = 0
     for i, label in enumerate(scan.labels):
-        weight = float(props[i, PropTissueEnum.rho]) * steady_state(
-            flip, T1W_TR_S, float(props[i, PropTissueEnum.T1]) / 1e3)
+        weight = float(props[i, Prop.rho]) * steady_state(
+            flip, T1W_TR_S, float(props[i, Prop.T1]) / 1e3)
         image = image + float(weight) * scan.tissues[label]
     return image
 

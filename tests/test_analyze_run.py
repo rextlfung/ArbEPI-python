@@ -144,3 +144,20 @@ def test_scales_all_without_components_is_the_sum(tmp_path):
     with h5py.File(fn, "w") as f:
         f["X_recon"] = np.ones(SHAPE + (4,), np.float32)
     assert list(read_recon(fn, scales=("all",), voxel_size_mm=(1, 1, 1)).series) == ["sum"]
+
+
+def test_tr_defaults_to_the_recons_volume_tr(recon_file, tmp_path):
+    import os
+
+    from analyze.__main__ import main as analyze_main
+    from analyze.io import volume_tr_from_sidecar
+
+    side = os.path.splitext(recon_file)[0] + ".json"
+    meta = json.load(open(side)) if os.path.exists(side) else {}
+    json.dump({**meta, "volume_tr": TR}, open(side, "w"))
+    assert volume_tr_from_sidecar(recon_file) == TR
+    analyze_main(["--recon", recon_file, "--onsets", *map(str, ONSETS), "--duration", str(DUR),
+                  "--mask", "threshold", "--voxel-size", "2", "2", "3",
+                  "--out", str(tmp_path / "maps")])
+    summary = json.load(open(next((tmp_path / "maps").glob("*_summary.json"))))
+    assert summary["tr"] == TR

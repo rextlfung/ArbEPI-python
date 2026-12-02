@@ -66,6 +66,17 @@ def voxel_size_from_sidecar(path_h5: str) -> tuple[float, float, float] | None:
     return tuple(1000.0 * float(f) / n for f, n in zip(fov, shape))
 
 
+def volume_tr_from_sidecar(path_h5: str) -> float | None:
+    """The volume TR (s) that recon.sense/recon.rss record in `<name>_recon.json`
+    (from the preprocessed file, which has it from scan_info.mat), or None."""
+    fn = os.path.splitext(path_h5)[0] + ".json"
+    if not os.path.exists(fn):
+        return None
+    with open(fn) as f:
+        tr = json.load(f).get("volume_tr")
+    return None if tr is None else float(tr)
+
+
 def read_recon(path: str, scales: tuple = ("sum",), n_discard: int = 0,
                voxel_size_mm: tuple[float, float, float] | None = None) -> Recon:
     """Load the series to analyze. scales: 'sum', 'all' (the sum and every

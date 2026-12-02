@@ -72,8 +72,6 @@ autodoc_mock_imports = [
     "mirtorch",
     "sigpy",
     "GERecon",
-    "snake",
-    "ismrmrd",
     "h5py",
     "nibabel",
     "pywt",

@@ -48,7 +48,7 @@ Each of the four sequences keeps its own lane from generation through the scanne
 | RSS (first look) | `.venv-recon` | `UV_PROJECT_ENVIRONMENT=.venv-recon uv run --extra recon python -m recon.rss <datdir> <seq>` | `<datdir>/recon/rss/` |
 | Iterative SENSE | `.venv-recon` | `UV_PROJECT_ENVIRONMENT=.venv-recon uv run --extra recon python -m recon.sense <datdir> <seq> --reg mslr --B0` | `<datdir>/recon/sense_mslr_b0/` |
 | Motion correction, brain mask | main (`--extra analyze`) | `uv run python -m postprocess --recon <datdir>/recon/sense_mslr_b0/<seq>_recon.h5 --out <datdir>/recon/sense_mslr_b0/<seq>_mc_recon.h5 --brain-mask-from <datdir>/recon/<seq>_preprocessed.h5` | `<seq>_mc_recon.h5` (same layout) + `.par` + `.json` + `_brain_mask.nii.gz` |
-| Activation maps | main (`--extra analyze`) | `uv run python -m analyze --recon <datdir>/recon/sense_mslr_b0/<seq>_mc_recon.h5 --tr <volume TR> --onsets ... --duration 20 --mask <datdir>/recon/sense_mslr_b0/<seq>_mc_recon_brain_mask.nii.gz --scales all --out <dir>` | `<dir>/<seq>_mc_recon_{sum,scaleK}_{t,z,psc}.nii.gz` |
+| Activation maps | main (`--extra analyze`) | `uv run python -m analyze --recon <datdir>/recon/sense_mslr_b0/<seq>_mc_recon.h5 --onsets ... --duration 20 --mask <datdir>/recon/sense_mslr_b0/<seq>_mc_recon_brain_mask.nii.gz --scales all --out <dir>` | `<dir>/<seq>_mc_recon_{sum,scaleK}_{t,z,psc}.nii.gz` |
 
 `<datdir>` is a session folder and `<seq>` the name of one EPI run in it: [Running a scan session](#running-a-scan-session) has the layout. Each package's README has the details: [preprocess](preprocess/README.md), [recon](recon/README.md), [postprocess](postprocess/README.md), [analyze](analyze/README.md).
 
@@ -94,7 +94,7 @@ Without a scanner, [`simulate_fmri/`](simulate_fmri/README.md) writes the raw da
 
    The rest of `load_params()` (slew rates, spoiling, RF pulses, the deGRE) is tuned for the hardware and PNS limits and rarely needs changing. A different protocol can need different slew rates to stay under the PNS limit: [GE export](#executing-on-ge-scanners).
 
-   Unreachable `TE` or `volume_tr` values are not errors: the sequence plays the minimum instead, and the summary says `WARNING` and what to set.
+   Unreachable `TE` or `volume_tr` values are not errors: the sequence plays the minimum instead, and the summary says `WARNING` and what to set. A sequence that fails pypulseq's timing check is: no `.seq` is written, and `main.py` saves a plot of the failing block (`output/<name>_timing_error.png`; from Python, the `TimingCheckError` carries the sequence as `e.seq`).
 
 The same steps in Python (what `main.py` does):
 
@@ -281,10 +281,8 @@ ge/                      Pure-Python GE .pge toolchain (Pulseq -> GE), wired int
   writeceq.py                  Ceq -> binary .pge (port of writeceq.m)
   read_pge.py                  .pge binary reader, used only for validation
   pns.py                       PNS check (port of pge2.pns.m)
-  validate_pns.py              Compares pns.py/acoustics.py against MATLAB reference output (not a pytest test)
   acoustics.py                 Acoustic-resonance check (port of check_grad_acoustics.m)
   check.py                     Combines hardware/PNS/acoustics into one FeasibilityReport
-  validate_against_matlab.py   Field-by-field / byte-for-byte comparison vs. MATLAB output
   coppe.py                     Copy .pge files to the scanner over SSH, auto-allocating entry numbers
                                 (port of ../toppe/+toppe/+utils/coppe.m; UM lab-internal use)
 preprocess/                Raw ScanArchives -> one reconstruction-ready file per sequence
@@ -338,10 +336,7 @@ simulate_fmri/               Simulated scan sessions acquired with ArbEPI's sche
   physio.py                     Physiological noise (BOLD-like, cardiac, respiratory, drift)
   study.py                      Repetitions of an experiment through preprocess/ and recon/, resumable
   analysis.py                   Activation maps on the T1w image, ROC curves, mixed-binomial test-retest model
-  ideal.py                      SNAKE-fMRI's engine on the Cartesian grid, written straight to recon's format
-  sampler.py, engine.py,        ideal.py's SNAKE sampler, engine, activation handler and export
-    handlers.py, export.py
-  protocol.py, phantom.py       scan_info.mat reader; BrainWeb and analytic phantoms
+  protocol.py, phantom.py       scan_info.mat reader; BrainWeb and analytic phantoms, activation regions
   demo.ipynb                    A visual-motor study: four runs, spectra, activation maps, ROC, reliability
 tests/                       Unit tests (pytest)
 docs/review-findings.md      Numbered backlog of code-review findings (open and resolved)
@@ -359,7 +354,7 @@ See [ArbEPI's README](https://github.com/rextlfung/ArbEPI) for background on the
 
 `recon/` is likewise its own optional-dependency group (`recon`: PyTorch, mirtorch, ...) in a dedicated venv (`.venv-recon`), but unlike `preprocess/` it is installed from `uv.lock` (`UV_PROJECT_ENVIRONMENT=.venv-recon uv sync --extra recon --extra test`); it stays separate from `.venv` because `uv sync` is exact and would remove torch whenever the main environment is synced without the `recon` extra -- see [recon/README.md](recon/README.md) for setup, commands, inputs and outputs.
 
-`simulate_fmri/` is a third optional-dependency group (`simulate`: SNAKE-fMRI, pinned to a GitHub commit) with its own venv, `.venv-simulate`, installed from `uv.lock` together with `preprocessing` and `recon` so a simulated session can be preprocessed, reconstructed and scored in one environment (`UV_PROJECT_ENVIRONMENT=.venv-simulate uv sync --extra simulate --extra preprocessing --extra recon --extra test`; no GERecon needed) -- see [simulate_fmri/README.md](simulate_fmri/README.md) for what it models, the measurements its sizes come from, and how it relates to `simulate_fmri/from_real.py`.
+`simulate_fmri/` is a third optional-dependency group (`simulate`: `brainweb-dl` for the phantom) with its own venv, `.venv-simulate`, installed from `uv.lock` together with `preprocessing` and `recon` so a simulated session can be preprocessed, reconstructed and scored in one environment (`UV_PROJECT_ENVIRONMENT=.venv-simulate uv sync --extra simulate --extra preprocessing --extra recon --extra test`; no GERecon needed) -- see [simulate_fmri/README.md](simulate_fmri/README.md) for what it models, the measurements its sizes come from, and how it relates to `simulate_fmri/from_real.py`.
 
 ## Documentation
 
@@ -399,7 +394,7 @@ Libraries this repo depends on:
 - [SigPy](https://github.com/mikgroup/sigpy) — ESPIRiT sensitivity maps and NUFFT ramp-sample gridding in `preprocess/` (BSD); `sample/pd_sample.py` is also an independent reimplementation of `sigpy.mri.poisson`'s Poisson-disc algorithm (see that module's docstring for the bugs found in both it and the MATLAB original that motivated the reimplementation).
 - [Numba](https://numba.pydata.org/) — JIT compilation for `pd_sample.py`'s point-placement core.
 - [PyTorch](https://pytorch.org/) and [MIRTorch](https://github.com/guanhuaw/MIRTorch) — the linear operators, time-segmented B0 approximation (`mri_exp_approx`) and primal-dual solver behind `recon/` (BSD).
-- [SNAKE-fMRI](https://github.com/mind-inria/snake-fmri) — in `simulate_fmri/`: the phantom of both modes, and the BOLD regressor, acquisition engine, MRD file and parallel driver of the ideal mode (MIT; Comby, Vignaud, Ciuciu, [arXiv:2404.08282](https://arxiv.org/abs/2404.08282)). Its phantom is the [BrainWeb](https://brainweb.bic.mni.mcgill.ca/) digital brain, downloaded on first use by `brainweb-dl`.
+- [BrainWeb](https://brainweb.bic.mni.mcgill.ca/) — the digital brain phantom of `simulate_fmri/` (Collins DL et al., IEEE Trans Med Imaging 1998;17(3):463-468, [doi:10.1109/42.712135](https://doi.org/10.1109/42.712135); Aubert-Broche B et al., NeuroImage 2006;32(1):138-145, [doi:10.1016/j.neuroimage.2006.03.052](https://doi.org/10.1016/j.neuroimage.2006.03.052)), downloaded on first use by [brainweb-dl](https://github.com/paquiteau/brainweb-dl). Until 2026-12 it came through [SNAKE-fMRI](https://github.com/mind-inria/snake-fmri) (Comby, Vignaud, Ciuciu, [arXiv:2404.08282](https://arxiv.org/abs/2404.08282)), which also drove a since-removed Cartesian "ideal" simulation mode; its occipital activation region is still used.
 - [PyWavelets](https://github.com/PyWavelets/pywt) — wavelet filter taps for `recon/regularizers.py`'s `Wavelet3D` (MIT).
 - [BART](https://mrirecon.github.io/bart/) — considered for coil compression/whitening/parallel imaging and explicitly dropped in favor of plain numpy + SigPy (see `CLAUDE.md`); noted here since several docstrings describe what this repo does *instead* of calling it.
 - [MRIFieldmaps.jl](https://github.com/MagneticResonanceImaging/MRIFieldmaps.jl) — B0 field map estimation (MIT), invoked as a subprocess from `preprocess/b0map.py` via the self-contained Julia project in `preprocess/julia/`; requires a separate `julia` install (see `preprocess/README.md`), not otherwise part of this repo's Python dependency set.

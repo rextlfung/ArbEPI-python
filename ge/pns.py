@@ -50,7 +50,7 @@ def pns(
         # fftconvolve, not np.convolve -- direct convolution is O(n*m) and
         # much too slow for a full ~60s sequence (n ~1e7) against a ~2000
         # sample kernel; FFT convolution is O(n log n). Same math, some
-        # floating-point roundoff (still passes ge/validate_pns.py's
+        # floating-point roundoff (still passed the MATLAB comparison's
         # cross-check against MATLAB's conv()).
         p[ch] = (wt[ch] * 100 * fftconvolve(s[ch], f))[:n]
 

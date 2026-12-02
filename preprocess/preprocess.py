@@ -180,7 +180,7 @@ def apply_delay(
 
 def compute_oephase(
     ksp_cal: np.ndarray, kxo: np.ndarray, kxe: np.ndarray, nx: int, fov_x_cm: float,
-    grid_method: str = 'nufft',
+    grid_method: str = 'spline',
 ) -> tuple[np.ndarray, np.ndarray]:
     """Odd/even phase model from blip-free calibration echo trains.
 
@@ -217,7 +217,7 @@ def sweep_delay(
     fov_x_cm: float,
     delays: np.ndarray = DELAY_SWEEP,
     wrap_thresh: float = np.pi,
-    grid_method: str = 'nufft',
+    grid_method: str = 'spline',
 ) -> dict[str, np.ndarray]:
     """The odd/even phase model at each candidate readout delay. Ports
     calibrate_delay.m.
@@ -268,7 +268,7 @@ def calibrate_odd_even(
     Nx: int,
     ETL: int,
     fov_x_cm: float,
-    grid_method: str = 'nufft',
+    grid_method: str = 'spline',
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict[str, np.ndarray]]:
     """Calibration scan -> (kxo, kxe, a, sweep): the readout delay, calibrated
     by sweep_delay/select_best_delay and applied to the odd/even readout
@@ -347,7 +347,7 @@ def process_epi_frame(
     ETL: int,
     Nshots: int,
     fov_x_cm: float,
-    grid_method: str = 'nufft',
+    grid_method: str = 'spline',
 ) -> np.ndarray:
     """One EPI frame of raw shots [Nfid, Ncoils, ETL*Nshots] (acquisition
     order, one shot's echoes contiguous) -> zero-filled [Nx, Ny, Nz, Nc]:
@@ -370,7 +370,7 @@ def grid_noise(
     Nx: int,
     ETL: int,
     fov_x_cm: float,
-    grid_method: str = 'nufft',
+    grid_method: str = 'spline',
 ) -> np.ndarray:
     """Noise-scan readouts [Nfid, Ncoils, Nacq] through the same whitening,
     regridding and odd/even correction as the EPI data,

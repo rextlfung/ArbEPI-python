@@ -28,7 +28,7 @@ inverse crime by construction (same operator and B0 segmentation both ways),
 so it measures sampling, noise and prior effects, not model mismatch; confirm
 conclusions on the real data.
 
-Unlike session.py and ideal.py it simulates no scanner: the object, coils and
+Unlike session.py it simulates no scanner: the object, coils and
 field are the real ones, only the activation and the noise are synthetic.
 
     UV_PROJECT_ENVIRONMENT=.venv-simulate uv run --extra simulate --extra recon \\

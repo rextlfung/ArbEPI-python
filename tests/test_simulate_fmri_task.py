@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-pytest.importorskip('snake')
+pytest.importorskip('torch')
 
 from simulate_fmri import task  # noqa: E402
 

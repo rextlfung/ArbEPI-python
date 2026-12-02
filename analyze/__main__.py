@@ -1,9 +1,10 @@
 """python -m analyze: activation maps of a reconstruction.
 
-    python -m analyze --recon <name>_recon.h5 --tr 0.506 \\
+    python -m analyze --recon <name>_recon.h5 \\
         --onsets 0 40 80 120 --duration 20 --out maps/ --scales all
 
-Onsets are seconds from the first frame kept (after --n-discard). One condition
+Onsets are seconds from the first frame kept (after --n-discard). --tr, the
+volume TR, defaults to the one the recon's .json records. One condition
 from the command line; several conditions are the Python API's
 (analyze.run.analyze_recon with an ExperimentParams).
 """
@@ -13,13 +14,15 @@ from __future__ import annotations
 import argparse
 
 from analyze.design import params_from_args, parse_scale
+from analyze.io import volume_tr_from_sidecar
 from analyze.run import analyze_recon
 
 
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(prog="python -m analyze", description=__doc__.split("\n\n")[0])
     ap.add_argument("--recon", required=True, help="<name>_recon.h5 from recon.sense")
-    ap.add_argument("--tr", type=float, required=True, help="volume TR (s)")
+    ap.add_argument("--tr", type=float, default=None,
+                    help="volume TR (s); default: the recon's .json sidecar (volume_tr)")
     ap.add_argument("--onsets", type=float, nargs="+", required=True, help="task block onsets (s)")
     ap.add_argument("--duration", type=float, nargs="+", required=True,
                     help="block duration (s), one value or one per onset")
@@ -40,6 +43,9 @@ def main(argv=None) -> None:
     ap.add_argument("--out", required=True, help="output directory")
     ap.add_argument("--tag", help="output file prefix (default: the recon's name)")
     a = ap.parse_args(argv)
+    a.tr = a.tr or volume_tr_from_sidecar(a.recon)
+    if a.tr is None:
+        ap.error(f"--tr: no volume_tr in the .json next to {a.recon}; give the volume TR (s)")
 
     maps = analyze_recon(a.recon, params_from_args(a), scales=tuple(a.scales), brain=a.mask,
                          out_dir=a.out, ar1=not a.no_ar1, q=a.q, tag=a.tag,

@@ -422,3 +422,55 @@ def test_command_line_rejects_inapplicable_options(tmp_path, monkeypatch, capsys
     with pytest.raises(SystemExit):
         sense._cli()
     assert match in capsys.readouterr().err
+
+
+def test_running_out_of_memory_falls_back_to_lighter_solvers_then_the_cpu(monkeypatch):
+    """No device/mom given: GPU with POGM, FPGM, PGM, then the CPU likewise, keeping a
+    measured sigma1A; a given device or mom is the only one tried."""
+    import recon.sense as rs
+
+    tried = []
+
+    def fake(**kw):
+        tried.append((kw["device"].type, kw["mom"], kw.get("sigma1A")))
+        kw["_measured"]["sigma1A"] = 1.5
+        if len(tried) < 4:
+            raise torch.OutOfMemoryError("CUDA out of memory")
+        return "done"
+
+    monkeypatch.setattr(rs, "_run_sense_once", fake)
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    assert rs.run_sense(fn_ksp="k", fn_smaps="s", reg="mslr") == "done"
+    assert tried == [("cuda", "pogm", None), ("cuda", "fpgm", 1.5), ("cuda", "pgm", 1.5),
+                     ("cpu", "pogm", 1.5)]
+
+    tried.clear()
+    with pytest.raises(torch.OutOfMemoryError):
+        rs.run_sense(fn_ksp="k", fn_smaps="s", reg="mslr", device="cuda", mom="fpgm")
+    assert tried == [("cuda", "fpgm", None)]
+
+    tried.clear()
+    monkeypatch.setattr(rs, "_run_sense_once", lambda **kw: tried.append(kw["mom"]) or 1 / 0)
+    with pytest.raises(ZeroDivisionError):  # other errors are not retried
+        rs.run_sense(fn_ksp="k", fn_smaps="s", reg="none")
+    assert tried == [None]
+
+
+def test_recon_h5_has_no_mask_and_the_json_has_the_volume_tr(tmp_path):
+    import json
+
+    import h5py
+
+    from recon import sense as rs
+
+    fn_ksp, fn_smaps = _write_synthetic_dataset(tmp_path, 8, 8, 4, 2, 2, R=2.0)
+    os.makedirs(tmp_path / "recon", exist_ok=True)
+    pre = tmp_path / "recon" / "s_preprocessed.h5"
+    os.link(fn_ksp, pre)
+    with h5py.File(pre, "a") as f, h5py.File(fn_smaps) as g:
+        g.copy("smaps", f)
+        f.attrs["fov"], f.attrs["volume_tr"] = (0.08, 0.08, 0.04), 0.42
+    out = rs.main(str(tmp_path), "s", "none", niters=2, device=DEVICE)
+    with h5py.File(out + ".h5") as f:
+        assert "omega" not in f and "X_recon" in f
+    assert json.load(open(out + ".json"))["volume_tr"] == 0.42

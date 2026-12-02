@@ -145,10 +145,10 @@ run with the preprocessed map unless you move that first (or use `--tag`).
 | `--niter` | none 150, mslr 200, wavelet-tv 100 | iterations |
 | `--frames` | all | e.g. `0-9` or `0,5,7` |
 | `--tag` | | suffix of the output directory, to keep runs apart |
-| `--device` | cuda if available | |
+| `--device` | cuda if available, then cpu | see [Running out of memory](#running-out-of-memory) |
 | **`--reg mslr`**: `--patch`, `--stride` | `6 6 6`, the patch size | repeat for more scales; `--patch full` is the whole volume |
 | `--lambda-global` | R | scales the weights |
-| `--mom`, `--conv-tol` | `pogm`, 1e-5 | solver and early stopping (0 = off) |
+| `--mom`, `--conv-tol` | pogm, then fpgm, then pgm; 1e-5 | solver and early stopping (0 = off); see [Running out of memory](#running-out-of-memory) |
 | `--no-cycle-spin`, `--cycle-spin-seed` | on, 0 | [cycle spinning](#multi-scale-low-rank-multiscalelowrank) |
 | `--init`, `--dc-chunk` | | continue a run; save GPU memory |
 | **`--reg wavelet-tv`**: `--lamb-l1`, `--lamb-tv` | 0.005, 0.005 | weights |
@@ -163,9 +163,18 @@ output path without extension). `run_sense(fn_ksp=..., fn_smaps=..., reg=..., ..
 result in memory. Its arguments are the options with underscores, except: `fn_b0map=` (the file) for
 `--B0`, `r2star_map=` and `t_ref_s=` for `--R2star`, `frames=` (a list), `niters`, `L_b0`,
 `nbins_b0`, `patch_sizes`/`strides` (lists of 3-tuples; the volume's shape for `full`),
-`cycle_spin_seed=None` for `--no-cycle-spin`, `fn_init`, `hp_cutoff_hz`, `volume_tr_s`. **One default
-differs:** `mom` is `"fpgm"` in `run_sense` and `pogm` on the command line.
+`cycle_spin_seed=None` for `--no-cycle-spin`, `fn_init`, `hp_cutoff_hz`, `volume_tr_s`. The
+defaults are the command line's.
 The pieces (operator, solver) are shown in `demo_custom.ipynb`.
+
+### Running out of memory
+
+With neither `--device` nor `--mom` given (`device=None`, `mom=None` in Python), a
+reconstruction runs on the GPU when there is one, and if it runs out of memory, retries:
+for `--reg mslr` with FPGM, then PGM (each keeps less solver state), and then the same
+sequence on the CPU, which has far more memory but is much slower. A measured spectral
+norm is reused, so a retry does not repeat the power iteration. Giving `--device` or
+`--mom` keeps it to that device or that solver.
 
 ### GPU memory
 
@@ -183,11 +192,12 @@ needs little. If it does not fit: fewer `--frames` at a time, `--dc-chunk`, `--m
 
 - `.nii.gz` — magnitude image (Nx, Ny, Nz, Nframes), for viewing in FSLeyes,
   ITK-SNAP, etc.
-- `.json` — every setting used (regularizer, λ, patch sizes, L, …), the
+- `.json` — every setting used (regularizer, λ, patch sizes, L, …), the volume TR
+  (`volume_tr`, which `analyze/` reads), the
   acceleration factor R, $\sigma_1(A)$, runtime and final costs. `L_b0` is the number of
   B0 time segments (`--L`); `L` is the Lipschitz constant of the low-rank solver.
 - `.h5` — the complex image `X_recon` (Nx, Ny, Nz, Nframes), the per-scale components `X`
-  (Nx, Ny, Nz, Nframes, Nscales; one scale unless `--reg mslr`), the sampling mask `omega`, and the per-iteration traces
+  (Nx, Ny, Nz, Nframes, Nscales; one scale unless `--reg mslr`), and the per-iteration traces
   `dc_costs` (for CG: relative residuals), `reg_costs`, `restarts`,
   `rel_changes` (POGM), and under `trace/` the diagnostics of the other
   solvers: PDHG (`--reg wavelet-tv`) `iter`, `dc_cost`, `reg_cost` every
@@ -195,7 +205,9 @@ needs little. If it does not fit: fewer `--frames` at a time, `--dc-chunk`, `--m
   operator and one regularizer pass, about 6% of a run at 5) and `rel_change`
   (primal change per iteration), with a leading frame axis for the per-frame
   solver; CG `rel_residual`. The `.json` records `n_iters` (iterations run) and,
-  where there is a stopping rule (POGM, CG), `converged`. PDHG always runs its
+  where there is a stopping rule (POGM, CG), `converged`. The sampling mask is not
+  repeated here (`omegas` in the preprocessed file; files from before 2026-12 also
+  hold it, as `omega`, broadcast over kx). PDHG always runs its
   `--niter` iterations, so read its trace for convergence: the primal objective
   is not monotone in a primal-dual method, only its trend is meaningful.
 
@@ -455,8 +467,8 @@ $$g(X_1,\dots,X_K) = \sum_k \lambda_k \sum_{\text{patches } b} \|P_b(X_k)\|_*$$
   value of a unit-variance Gaussian noise patch.
 - Early stopping: iterations stop when the relative change drops below
   `--conv-tol` (default 1e-5); `--conv-tol 0` always runs `--niter`.
-- If the GPU runs out of memory, the command line falls back from POGM to FPGM
-  to PGM (each keeps less solver state). It never switches to CPU mid-run.
+- If it runs out of memory it falls back to FPGM, then PGM, then the CPU
+  ([Running out of memory](#running-out-of-memory)).
 
 ### Scaling, so that λ means what the paper says
 

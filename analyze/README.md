@@ -26,12 +26,13 @@ own `bet`, if on `PATH`, is used instead.
 
 ```
 uv run python -m analyze --recon <datdir>/recon/sense_mslr_b0/<seq>_recon.h5 \
-    --tr 0.506 --onsets 0 40 80 120 160 200 240 280 --duration 20 \
+    --onsets 0 40 80 120 160 200 240 280 --duration 20 \
     --scales all --out <datdir>/recon/analysis/
 ```
 
-- `--tr` is the **volume** TR, the time between frames (`volume_tr` in `params.py`,
-  in `scan_info.mat` and in the preprocessed file's attributes), not the per-shot TR.
+- `--tr` is the **volume** TR, the time between frames, not the per-shot TR. It
+  defaults to the `volume_tr` in the recon's `.json` (from `scan_info.mat`, through the
+  preprocessed file); older recons don't have it and need `--tr`.
 - `--onsets` are seconds from the first frame kept, and may be negative (a block
   that began before it). `--n-discard` drops leading frames: the sequence's own
   warm-up frames are still in the file, unless `recon.sense --frames` or
@@ -60,7 +61,8 @@ FDR-surviving |t| threshold, voxel counts).
 | `X_recon` | `(Nx, Ny, Nz, Nt)` | the series, complex or real |
 | `X` (optional) | `(Nx, Ny, Nz, Nt, Nscales)` | components of a `--reg mslr` run; they sum to `X_recon` |
 
-plus `<name>_recon.json` with `"fov": [x, y, z]` in **meters** (voxel size = fov / matrix).
+plus `<name>_recon.json` with `"fov": [x, y, z]` in **meters** (voxel size = fov / matrix)
+and `"volume_tr"` in s (the default `--tr`).
 `recon.sense`, `recon.rss` and `postprocess` write this; any other series can be put in it.
 
 ## Reading the maps
@@ -107,7 +109,7 @@ stay in the dataset folder, not here.
 
 ```
 uv run python -m analyze.compare --recon rss=<a>/rss_recon.h5 mslr=<b>/<seq>_recon.h5 \
-    --scales all --tr 0.506 --onsets ... --duration 20 --out <dir>/compare/
+    --scales all --onsets ... --duration 20 --out <dir>/compare/
 ```
 
 Every file is analyzed with the same design and one brain mask (from the first
@@ -150,13 +152,12 @@ attributes `roi_names` and `amp` (`amps`, one per
 ROI, is preferred when present -- simulated regions differ in tissue mix); and
 the file attribute `volume_tr` (s). `amp` is the largest excursion **from the time
 average**, as a fraction: a 3% task-minus-rest difference is about 0.015. `demo.ipynb`
-writes one. Three producers write it, all in
+writes one. Two producers write it, both in
 [`simulate_fmri/`](../simulate_fmri/README.md):
 
 | producer | object, coils, field | k-space |
 |---|---|---|
 | `from_real.py` | a real fully sampled run's | synthesized by the recon's own operator (an inverse crime: isolates sampling, noise and prior effects, not model mismatch) |
-| `ideal.py` | a digital brain's, on the Cartesian grid | SNAKE-fMRI's engine: sampling, T2* decay and thermal noise |
 | `session.py` | a digital brain's, with a susceptibility-derived field | raw readouts, run through `preprocess/` (estimated, not true, sensitivity and field maps) |
 
 ## What it does

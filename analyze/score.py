@@ -12,10 +12,10 @@ edge sharpness.
 The truth file holds, in `truth/`: `x0` (the noise-free mean image),
 `roi_masks` (regions, x, y, z), `waveforms` (regions, frames; zero-mean, peak
 1) and the attributes `roi_names`, `amp` (peak fractional change; a per-region
-`amps` is preferred when present); and the file attribute `volume_tr`. Three
+`amps` is preferred when present); and the file attribute `volume_tr`. Two
 producers write it: simulate_fmri/from_real.py (known activations injected
-into a real fully sampled run), and simulate_fmri/session.py and ideal.py
-(simulated sessions).
+into a real fully sampled run) and simulate_fmri/session.py (simulated
+sessions).
 
     python -m analyze.score <truth.h5> <recon.h5> [--json out.json] [--png out.png]
         [--title T] [--roi i]

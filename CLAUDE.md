@@ -88,7 +88,7 @@ and `glossary.md` are the only hand-written pages; update them when a stage, a
 venv or a term changes. The API reference is `autosummary :recursive:` over
 the packages listed in `docs/api/index.md`, so new modules appear on their
 own; docs builds mock only what cannot be installed
-(`autodoc_mock_imports`: torch, GERecon, sigpy, SNAKE, h5py, ...), never
+(`autodoc_mock_imports`: torch, GERecon, sigpy, h5py, ...), never
 `numba`, which would turn `pd_sample`'s jitted functions into Mocks. A new
 import that is not in the core dependencies and not installable on Read the
 Docs belongs in that list. `review-findings.md` and `TODO.md` are worklogs
@@ -408,6 +408,13 @@ runs the hardware/PNS/acoustics check without writing a `.pge` file —
 them, so infeasibility surfaces immediately rather than after several full
 exports have already run.
 
+**A failed `seq.check_timing()` writes nothing** (2026-12-02, user decision):
+`lib/seq_io.finalize_sequence` raises `TimingCheckError`, which carries the
+sequence (`e.seq`) and the report; `plot.plotting.plot_timing_error` draws the
+first failing block, and `main.py` saves that plot as
+`output/<name>_timing_error.png` before exiting. `write=False` still only returns
+the verdict.
+
 **`calc_te_tr_delays.py` only warns, never raises**, if the prescribed
 `TE`/`TR` are unachievable — it falls back to zero padding delay with a warning,
 so the sequence still builds with the *wrong* TE/TR baked in. `generate_arbepi`
@@ -445,7 +452,8 @@ produce the reference data cited below no longer live in this repo — see
 `ge/seq2ceq.py` + `ge/blocks.py` port `seq2ceq.m`/`compareblocks.m`/
 `getdynamics.m`/`getblocktype.m`; `ge/writeceq.py` ports `writeceq.m`'s
 binary `.pge` writer. Validated field-by-field against real MATLAB output
-(`ge/validate_against_matlab.py` + the since-removed `dump_ceq.m`, which
+(`ge/validate_against_matlab.py`, removed 2026-12 with the rest of the MATLAB
+validation tooling and kept in git history, + the since-removed `dump_ceq.m`, which
 dumped MATLAB's `ceq` struct for comparison) on all four generated sequences
 **as they existed at validation time** (`GRE.pge`, the single-echo
 predecessor to today's dual-echo `deGRE.pge` -- not re-validated against
@@ -480,7 +488,8 @@ FFT/forbidden-band check, per-coil tables copied verbatim), and `ge/check.py`
 (`check_ge_feasibility()`, combining both plus gradient/slew/B1 hardware
 limits, run directly on `seq.get_gradients()` -- no MATLAB round trip).
 Both `ge/pns.py` and `ge/acoustics.py` match real MATLAB output to
-float64/float32 precision on identical input (`ge/validate_pns.py` +
+float64/float32 precision on identical input (`ge/validate_pns.py`, removed
+2026-12 and kept in git history, +
 the since-removed `dump_pns_test.m`/`dump_acoustics_test.m`). `ge/check.py`'s
 whole-sequence PNS convolution matches MATLAB's real per-segment-instance
 computation (via the since-removed `dump_pns_peak.m`, which replicated
@@ -828,9 +837,10 @@ per trajectory, applied as a GEMM (10x: 0.096 -> 0.009 s per frame at 90 x 104
 samples, ETL 54, 10 shots, 32 coils; ~10 s saved per 119 frames, a small part of
 Stage A). Measured on synthetic data only (no real-data comparison yet); against a known object
 the spline path was closer than the NUFFT (0.24% vs 2-3% on the real POPE
-trajectories), and its noise gain is 0.965 vs 0.925. Needs even Nx (the
-library functions in `epi_gridding.py` still default to `'nufft'`; the pipeline
-passes `cfg.grid_method`).
+trajectories), and its noise gain is 0.965 vs 0.925. Needs even Nx. The
+library functions default to `'spline'` too since 2026-12-02 (user decision: much
+faster at a minimal accuracy cost; before, their `'nufft'` default made
+`preprocess/demo.ipynb` calibrate differently from the pipeline).
 `simulate_fmri/session.py`'s `gridding_noise_gain` models the NUFFT only. The
 cache records `grid_method` and refuses to be reused with the other one.
 
@@ -1173,6 +1183,16 @@ FOV edge. Not checked: that it matches true overlap in image quality. `--init`
 (`run_sense(fn_init=)`) starts `--reg mslr` from an earlier recon's `X` to run more
 iterations; for PGM that is exactly the longer run (`test_run_sense_init_continues_a_pgm_run_exactly`).
 
+**Running out of memory (2026-12-02, user decision).** `run_sense` with no
+`device`/`mom` tries the GPU with POGM, FPGM, then PGM, then the CPU in the same
+order (`_out_of_memory` catches torch's GPU and CPU allocation errors and numpy's
+`MemoryError`), reusing a measured `sigma1A`; the command line's `--mom`/`--device`
+default to `None` for that. Before, only the command line fell back, only between
+solvers, and `run_sense`'s own default was FPGM. The recon `.h5` no longer stores
+`omega` (it was the (Nx, Ny, Nz, Nt) bool mask, Nx-fold redundant and unread: 420 MB
+for a 516-frame 136 x 136 x 44 run, a byte per voxel and frame), and the `.json`
+records `volume_tr` (from the preprocessed file), the default of `analyze --tr`.
+
 **Chunked data consistency** (`--dc-chunk FRAMES`, `solvers.ChunkedDataFidelity`,
 2026-10-20, user request: 1.6 mm run C, 516 frames, 23 coils, 136 x 136 x 44, did
 not fit one local scale of PGM on a card with 38 GB free to us -- other users held
@@ -1297,7 +1317,7 @@ All six configs converge to the *same* iteration count as the corresponding
 Julia run (confirming `pogm_restart`'s gradient-restart and early-stopping
 logic matches exactly, not just the final answer) and match to float32
 summation-order noise -- the same class of ~1-ULP difference
-`ge/validate_against_matlab.py` already documents against real MATLAB
+`ge/`'s MATLAB validation documented against real MATLAB
 output, just for a very different (iterative, GPU-batched-SVD-heavy)
 numerical pipeline. `reg_cost[-1]`'s check gets a looser tolerance
 (`rtol=5e-4` vs the default `1e-4`) specifically for the two-scale `G+L`
@@ -1677,8 +1697,8 @@ output files, the literature values) is `simulate_fmri/README.md`, with a
 worked example in `simulate_fmri/demo.ipynb`; this section keeps the design
 history behind it.
 
-Two levels of fidelity, both starting from a `scan_info.mat` (plus
-`from_real.py`, a third source of truth files that simulates no scanner, below):
+Two sources of truth files: `session.py`, which starts from a `scan_info.mat`,
+and `from_real.py`, which simulates no scanner:
 
 - **`session.py` (`python -m simulate_fmri.session`)** writes the raw ADC
   readouts of all four scans (noise, EPIcal, deGRE, ArbEPI) as
@@ -1687,33 +1707,25 @@ Two levels of fidelity, both starting from a `scan_info.mat` (plus
   whitening, the readout-delay sweep, the odd/even fit, ramp gridding, GCC,
   ESPIRiT, MRIFieldmaps, R2*, then a `--B0` reconstruction. The truth goes to
   `<outdir>/<name>_truth.h5`.
-- **`ideal.py` (`python -m simulate_fmri.ideal`)** has SNAKE-fMRI's
-  acquisition engine sample the phantom on the Cartesian grid and writes
-  `recon/<name>_preprocessed.h5` directly, truth inside: sampling, T2* decay
-  along the echo train and white noise only. Its forward model is exactly
-  `recon/operators.py`'s `SENSE` when the decay is off, which makes it the
-  reference the raw mode reduces to.
-
 - **`from_real.py` (`python -m simulate_fmri.from_real`)** is the real-data
   testbed (until 2026-10-13 `recon/testbed.py`'s `build`, moved here on the
   user's rule that nothing that is not reconstruction stays in `recon/`): a
   real fully sampled run's object, coils and field, another run's masks, the
   recon's own B0-SENSE operator (an inverse crime) and four injected
-  activations. It needs only the `recon` extra: `simulate_fmri/__init__.py`
-  imports `ismrmrd` optionally for that reason, so `.venv-recon` runs it
-  without SNAKE.
+  activations. It needs only the `recon` extra, so `.venv-recon` runs it.
 
 Every truth is a `truth` group in `analyze/score.py`'s layout (the scorer was
 `recon/testbed.py`'s `score`, moved to `analyze/` the same day: it evaluates a
 reconstruction, it does not reconstruct), so `python -m analyze.score <truth
-file> <recon.h5>` scores all three the same way (a first plan had its own
+file> <recon.h5>` scores both the same way (a first plan had its own
 nilearn GLM + ROC script, dropped when the testbed landed on main mid-way).
 
 **Why the raw mode exists (explicit user request, 2026-10-04: model B0,
 ghosting, ramp sampling, physiological noise, sensitivity-map estimation,
 "as close to the current preprocessing and recon pipeline as possible").** The
-ideal mode bypasses `preprocess/` entirely and hands the recon the true coil
-maps. The only way to be close to the pipeline is to run the pipeline, which
+ideal mode it was built next to (SNAKE-fMRI's Cartesian engine, removed
+2026-12-02 with the SNAKE dependency, user decision; in git history) bypassed
+`preprocess/` and handed the recon the true coil maps. The only way to be close to the pipeline is to run the pipeline, which
 needs data in the form the scanner delivers it.
 
 **How `preprocess/` reads a simulated session.** `utils.ArchiveReader`
@@ -1727,12 +1739,14 @@ lacked: `fa`, `adc_dwell`, `TR_degre`, `alpha_degre`; `sequences/deGRE.py`
 adds `dwell_degre` when it patches `TE_degre`. Older files get fallbacks
 (`protocol.load_protocol`).
 
-**The signal model is this repo's, not SNAKE's (`forward.py`).** SNAKE has no
+**The signal model is this repo's, not SNAKE-fMRI's (`forward.py`).** SNAKE has no
 field map (its FAQ: by design, too expensive), one Cartesian sample grid, and
-BOLD as an amplitude change. In the raw mode SNAKE supplies the phantom
-(BrainWeb tissue maps, `Phantom.resample`) and nothing else since the task
-model moved to `task.py` (its `get_bold` regressor and its engine are used only
-by the ideal mode). The model:
+BOLD as an amplitude change. It supplied only the phantom (BrainWeb tissue maps,
+`Phantom.resample`) until 2026-12-02, when `phantom.py` took over loading
+(brainweb-dl's fuzzy tissue maps, cubic `zoom` to 1 mm) and resampling (scipy
+`affine_transform`, cubic, constant mode) with the same calls SNAKE made: a small
+session of both phantoms simulated before and after was identical in all 62
+datasets. The model:
 
 - *Spins on a finer grid than the acquisition* (`grid_factor`, default 2, same
   field of view): intravoxel dephasing and partial volume come out of the
@@ -1878,7 +1892,7 @@ the signal is 1 + amplitude x w. Decisions and what they rest on:
   first ROI's regressor.
 - Regions must be disjoint and there is one activation per region (a
   `ValueError` otherwise). A negative `onset` is a block that began before the
-  run. *The ideal mode still has one region.*
+  run.
 
 **Truth additions for analysis.** `modes/gain` and `modes/course`: every
 perturbation (activations and physiological modes) as a map of fractional
@@ -1980,7 +1994,7 @@ landed 1.2 mm from the EPI's frame in z and 0.3 mm in x and y. Fixed
 2026-10-09 (user decision): `resize_to_epi_grid` now maps target voxel j to source
 index `Ns//2 + (j - Ne//2) * d_tgt/d_src`, leaving offsets of ~0.05 mm on a
 synthetic sphere; `test_degre_maps_land_where_the_epi_puts_the_object` lost its
-xfail (it needs `snake`, so it was not run in the fixing session).
+xfail (it needed SNAKE then, so it was not run in the fixing session).
 
 **Reconstructing that session** (the earlier 60 s session: a 1.5% task, 10 s
 blocks, the motor task lagging the visual one; kept for the cross-talk and
@@ -2030,28 +2044,11 @@ positive on activation, and
 (at most TE x the R2* swing), the waveform's sign against the R2* course, and
 that the mask is a small part of the brain.
 
-**Dependencies.** snake-fmri is pinned to a GitHub commit: PyPI's 0.2.0 has no
-`FOVConfig`, `core/transform.py` or `Phantom.contrast`, and the upstream docs
-describe HEAD. `ismrmrd` < 1.15 (1.15.0 made `ismrmrdHeader`'s
-`experimentalConditions` required; SNAKE calls it bare, and importing it also
-resets Python's warning filters, which is why `simulate_fmri/__init__.py`
-imports it before installing its own). `[tool.uv] override-dependencies`
-narrows SNAKE's `mri-nufft[finufft,cufinufft]` to drop `cupy-cuda13x`.
-`.venv-simulate` takes the `simulate`, `preprocessing` and `recon` extras;
+**Dependencies.** `brainweb-dl` (the phantom) is the only package of its own;
+SNAKE-fMRI, with its pinned GitHub commit, `ismrmrd<1.15` and a uv override to
+keep CUDA 13 wheels out, went with the ideal mode on 2026-12-02. `.venv-simulate` takes the `simulate`, `preprocessing` and `recon` extras;
 sigpy 0.1.27 runs on numpy 2.4 / Python 3.13, and all of
 `tests/test_preprocess_*` pass there.
-
-**Ideal mode: what was changed relative to stock SNAKE.** Its engine is a
-subclass (`engine.ArbEPIAcquisitionEngine`) because without cupy SNAKE spends
-1-2 s per shot starting a 64-process pool to resample a phantom already on the
-grid; it also takes T2* decay from the schedule's echo times and uses the
-recon's FFT centering (SNAKE's differs by one sample for odd N). SNAKE's
-activation ROI is placed in voxels of BrainWeb's full grid, so
-`handlers.EllipsoidActivationHandler` places it in mm (identical, Dice 1.0, on
-the native grid), with `oversampling=1` (SNAKE's 50 makes one regressor take
-minutes at a 50 ms shot TR). One SNAKE repetition is one ArbEPI shot. Noisy
-runs with several workers are not bit-reproducible (SNAKE draws noise in the
-order workers finish).
 
 **Not modeled**: motion; fat and chemical shift; eddy currents and trajectory
 errors along ky/kz; flow; the approach to steady state; B1 (uniform transmit,
