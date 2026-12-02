@@ -395,3 +395,32 @@ def test_cycle_spinning_is_the_default(tmp_path, monkeypatch):
         rs._cli()
     assert [k["cycle_spin_seed"] for k in got] == [0, None, 0]
     assert all(k["strides"] == k["patch_sizes"] for k in got)
+
+
+
+def test_default_lambda_is_a_multiple_of_the_monte_carlo_noise_floor(tmp_path):
+    """By default lambda = NOISE_FLOOR_MULTIPLIER x the top singular value that unit noise alone
+    gives a patch of A^H n (seeded), and reconstructing pure noise with it returns almost nothing."""
+    import recon.sense as rs
+    from recon.regularizers import noise_floors
+    from recon.utils import load_normalized_smaps
+
+    Nx, Ny, Nz, Nc, Nt = 12, 12, 8, 4, 16
+    fn_ksp, fn_smaps = _write_synthetic_dataset(tmp_path, Nx, Ny, Nz, Nc, Nt, R=3.0)
+    with h5py.File(fn_ksp, "r+") as f:  # unit complex noise on the sampled points, nothing else
+        k = f["ksp_epi_zf"][()]
+        rng = np.random.default_rng(0)
+        noise = (rng.standard_normal(k.shape) + 1j * rng.standard_normal(k.shape)) / np.sqrt(2)
+        f["ksp_epi_zf"][...] = np.where(k != 0, noise, 0).astype(k.dtype)
+    kw = dict(fn_ksp=fn_ksp, fn_smaps=fn_smaps, patch_sizes=[(4, 4, 4)], strides=[(4, 4, 4)],
+              sigma1A=1.0, device=DEVICE, mom="pogm", conv_tol=0.0, niters=60)
+    r = run_sense(**kw)
+    assert r.meta["lambda_rule"] == "noise floor"
+    floor = r.meta["noise_floors"][0]
+    assert r.lambdas[0] == pytest.approx(rs.NOISE_FLOOR_MULTIPLIER * floor)
+    _, smaps = load_normalized_smaps(fn_smaps, DEVICE)
+    A = build_sense(smaps, load_omega(fn_ksp, Nx, Ny, Nz, Nt, DEVICE))
+    assert noise_floors(A.A, 1.0, (Nx, Ny, Nz), [(4, 4, 4)])[0] == pytest.approx(floor)
+    unregularized = run_sense(**kw, lambda_global=1e-9)
+    assert unregularized.meta["lambda_rule"] == "Ong-Lustig"
+    assert r.X_recon.norm() < 0.05 * unregularized.X_recon.norm()

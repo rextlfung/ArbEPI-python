@@ -640,7 +640,7 @@ def draw(d):
         ('title', 'Objective'), ('mono', 'sense.py · run_sense()'),
         ('mathc', r'\hat{x} = \arg\min_x \ \dfrac{1}{2}\,\|Ax - y\|_2^2 + R(x)'),
         ('para', 'x: one 3D image per frame. y, A: as initialized above. R(x) is the '
-                 'regularizer; for mslr, λ defaults to the acceleration factor.'),
+                 'regularizer; for mslr, λ defaults to 2 × the measured noise floor.'),
     ])
     cw = 228  # three columns: A | R | solver
     cg = (iw - 3 * cw) // 2

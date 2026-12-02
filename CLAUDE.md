@@ -1067,9 +1067,22 @@ operator:
 - Neither scaling is undone on the output (not quantitative imaging). The
   previous approach (dividing the data by std(A^H n), which made image-domain
   noise unit variance and so weakened lambda by ~sqrt(R)) is gone.
-- `lambda_global` defaults to R: the formula calibrates the weights for noise
-  alone, and incoherent aliasing, though noise-like, has more structure and
-  needs stronger regularization.
+- lambda defaults (2026-12-02, user decision: one hard-coded multiplier) to
+  `NOISE_FLOOR_MULTIPLIER` (2) x each scale's Monte Carlo noise floor
+  (`regularizers.noise_floors`: top singular value of unit k-space noise through the
+  run's own A^H, 99th percentile over non-overlapping patches). Measured on the
+  20261123_mslr_validation testbed (no B0, R 6 and 10, converged with 300-400
+  iterations): residual fluctuation and frame error were the same at 1, 2 and 3 x the
+  floor (noise and incoherent aliasing are removed by the converged data consistency,
+  not by the size of lambda), and a larger multiple only cost activation amplitude; on
+  injected real data (R 10, POGM 100 iterations) 2 x kept less amplitude than 1 x
+  (0.87 vs 0.91, 123 voxels) and left less fluctuation (4.2 vs 5.9%). Three
+  mask-informed rules were tried and dropped there: lambda scaled by the residual
+  (the real residual is ~290x thermal noise, model mismatch, and erased the
+  activation), decreasing lambda (same solution, slower than POGM), and message-passing
+  thresholds (the iterate's error is far less aliased by its own masks than by fresh
+  ones, 0.11-0.32x). `--lambda-global` (Ong & Lustig's closed form) remains as an
+  override; it defaulted to R until then, which erased small activations.
 
 It started as a Python/PyTorch port of the companion Julia repo `../mslr-recon`
 (multi-scale locally-low-rank fMRI reconstruction, Ong & Lustig 2016),
