@@ -708,7 +708,7 @@ def draw(d):
     out_h = 84
     d.tag(55, out_y, 1085 - 55, out_h, [
         ('mono-b', '<datdir>/recon/'),
-        ('mono-s', 'rss/<seq>_recon.nii.gz + .json'),
+        ('mono-s', 'rss/<seq>_recon.h5 + .nii.gz + .json'),
         ('mono-s', 'sense_<reg>[_b0 | _b0r2star]/<seq>_recon.h5 + .nii.gz + .json'),
         ('text', '.nii.gz: magnitude image for viewing · .json: every setting, acceleration '
                  'factor, σ1(A), runtime '
@@ -741,7 +741,7 @@ def draw(d):
     post_tag_h = 78
     d.tag(55, post_out_y, 1030, post_tag_h, [
         ('mono-b', '<out>.h5 · <out>.par · <out>.json'),
-        ('mono-s', 'X_recon, X (same layout as the input) · motion/{matrices,params,ref} · '
+        ('mono-s', 'X_recon, X (same layout as the input) · motion/{matrices,params,ref,framewise_displacement_mm} · '
                    'rx ry rz tx ty tz per frame'),
         ('mono-s', 'brain_mask, brain_mask_xfm · <out>_brain_mask.nii.gz (with --brain-mask-from)'),
     ])
@@ -762,7 +762,7 @@ def draw(d):
                  'bet if on PATH (else brainextractor) on the temporal mean. Fit: SPM-style AR(1) prewhitening with '
                  'one coefficient pooled over voxels; contrast t, z at the same tail '
                  'probability, FDR. The summed image and each mslr scale are analyzed '
-                 'separately. compare.py draws several reconstructions side by side.'),
+                 'separately.'),
     ])
     out2_y = ana_y + ana_h + 26
     d.arrow(f'M470 {ana_y + ana_h} V{out2_y - 2}')
@@ -771,7 +771,33 @@ def draw(d):
         ('mono-s', '<name>_{sum|scale0|scale1...}_{t,z,psc}.nii.gz · <name>_mask.nii.gz · '
                    '<name>_summary.json'),
     ])
-    ana_y1 = out2_y + 60 + 20
+
+    # Three tools on the maps or the series: side by side, each fed by the row above.
+    tools_y = out2_y + 60 + 34
+    tool_w, gap = 330, 20
+    tools = [
+        [('title', 'Compare reconstructions'), ('mono', 'python -m analyze.compare'),
+         ('para', 'Several reconstructions, or mslr scales, with one design and one brain '
+                  'mask: maps on one threshold, time courses, spectra and a summary table.'),
+         ('mono-s', 'maps.png · timecourses.png · summary.txt')],
+        [('title', 'Report'), ('mono', 'python -m analyze.report'),
+         ('para', 'One analysis folder as Markdown: distinct peaks over the deGRE, time '
+                  'courses, cycle average, spectrum, split-half and test-retest reliability.'),
+         ('mono-s', 'report.md · *.png · metrics.json')],
+        [('title', 'Score against a truth'), ('mono', 'python -m analyze.score'),
+         ('para', 'A reconstruction against the truth file of a simulated session '
+                  '(simulate_fmri/): frame error, fluctuation, activation amplitude, leakage.'),
+         ('mono-s', 'JSON of scores · panel .png')],
+    ]
+    tool_h = max(d.box_height(tool_w, t) for t in tools)
+    bus_y = tools_y - 16
+    d.line(f'M470 {out2_y + 60} V{bus_y}')
+    d.line(f'M{55 + tool_w // 2} {bus_y} H{55 + 2 * (tool_w + gap) + tool_w // 2}')
+    for i, lines in enumerate(tools):
+        x = 55 + i * (tool_w + gap)
+        d.arrow(f'M{x + tool_w // 2} {bus_y} V{tools_y - 2}')
+        d.box(x, tools_y, tool_w, tool_h, 'ana', lines)
+    ana_y1 = tools_y + tool_h + 20
     d.band(ana_y0, ana_y1, 'ana', 'ANALYZE · uv (.venv)')
     return ana_y1 + 12
 

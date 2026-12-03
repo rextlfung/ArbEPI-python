@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import os
+import warnings
 from dataclasses import dataclass
 
 import h5py
@@ -65,6 +66,17 @@ def voxel_size_from_sidecar(path_h5: str) -> tuple[float, float, float] | None:
     return tuple(1000.0 * float(f) / n for f, n in zip(fov, shape))
 
 
+def volume_tr_from_sidecar(path_h5: str) -> float | None:
+    """The volume TR (s) that recon.sense/recon.rss record in `<name>_recon.json`
+    (from the preprocessed file, which has it from scan_info.mat), or None."""
+    fn = os.path.splitext(path_h5)[0] + ".json"
+    if not os.path.exists(fn):
+        return None
+    with open(fn) as f:
+        tr = json.load(f).get("volume_tr")
+    return None if tr is None else float(tr)
+
+
 def read_recon(path: str, scales: tuple = ("sum",), n_discard: int = 0,
                voxel_size_mm: tuple[float, float, float] | None = None) -> Recon:
     """Load the series to analyze. scales: 'sum', 'all' (the sum and every
@@ -77,8 +89,8 @@ def read_recon(path: str, scales: tuple = ("sum",), n_discard: int = 0,
         has_scales = "X" in f and f["X"].ndim == 5
         n_scales = f["X"].shape[4] if has_scales else 1
         want = list(scales)
-        if "all" in want:
-            want = ["sum", *range(n_scales)]
+        if "all" in want:  # a file without components has only the sum
+            want = ["sum", *(range(n_scales) if has_scales else ())]
         series: dict[str, NDArray] = {}
         phi = None
         for s in want:
@@ -97,7 +109,11 @@ def read_recon(path: str, scales: tuple = ("sum",), n_discard: int = 0,
             series[f"scale{s}"] = (comp * np.conj(phi)[..., None]).real.astype(np.float32)
     mean_signal = mag.mean(axis=3).astype(np.float32)
     if voxel_size_mm is None:
-        voxel_size_mm = voxel_size_from_sidecar(path) or (1.0, 1.0, 1.0)
+        voxel_size_mm = voxel_size_from_sidecar(path)
+        if voxel_size_mm is None:
+            warnings.warn(f"no voxel size: {os.path.splitext(path)[0]}.json (its 'fov') is missing, "
+                          "so 1 mm is assumed; pass --voxel-size", stacklevel=2)
+            voxel_size_mm = (1.0, 1.0, 1.0)
     return Recon(series=series, mean_signal=mean_signal, voxel_size_mm=tuple(voxel_size_mm),
                  n_scales=n_scales)
 

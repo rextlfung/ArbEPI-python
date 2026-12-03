@@ -124,27 +124,35 @@ class PreprocessConfig:
 @dataclass
 class SeqPaths:
     seqname: str
-    seqdir: str
     scan_info: str
     cal: str
     noise: str
     epi: str
-    gre: str
     cache: str
     output: str
 
 
+def check_inputs(cfg: PreprocessConfig, paths: SeqPaths) -> None:
+    """Raise FileNotFoundError naming every missing input file of one sequence (the
+    noise scan is optional), before any work starts."""
+    needed = [paths.scan_info, cfg.fn_gre, paths.cal, paths.epi]
+    missing = [p for p in needed if not os.path.exists(p)]
+    if missing:
+        raise FileNotFoundError(
+            'missing input files:\n  ' + '\n  '.join(missing)
+            + f"\nThe layout for seqname '{paths.seqname}' is in preprocess/README.md, \"Inputs\"; "
+            'scan_info.mat is the output/scan_info.mat of the build that was scanned.'
+        )
+
+
 def set_seq_paths(cfg: PreprocessConfig, seqname: str) -> SeqPaths:
-    seqdir = os.path.join(cfg.datdir, 'seqs', seqname)
     scanarchives = os.path.join(cfg.datdir, 'scanarchives')
     return SeqPaths(
         seqname=seqname,
-        seqdir=seqdir,
-        scan_info=os.path.join(seqdir, 'scan_info.mat'),
+        scan_info=os.path.join(cfg.datdir, 'seqs', seqname, 'scan_info.mat'),
         cal=os.path.join(scanarchives, f'{seqname}_cal.h5'),
         noise=os.path.join(scanarchives, f'{seqname}_noise.h5'),
         epi=os.path.join(scanarchives, f'{seqname}_epi.h5'),
-        gre=cfg.fn_gre,
         # .h5, not .mat: plain numpy-order h5py, the opposite axis convention
         # from the hdf5storage-written scan_info.mat (see utils.read_mat_array).
         cache=os.path.join(cfg.outdir, f'{seqname}_gridded.h5'),
@@ -172,7 +180,7 @@ def apply_delay(
 
 def compute_oephase(
     ksp_cal: np.ndarray, kxo: np.ndarray, kxe: np.ndarray, nx: int, fov_x_cm: float,
-    grid_method: str = 'nufft',
+    grid_method: str = 'spline',
 ) -> tuple[np.ndarray, np.ndarray]:
     """Odd/even phase model from blip-free calibration echo trains.
 
@@ -209,7 +217,7 @@ def sweep_delay(
     fov_x_cm: float,
     delays: np.ndarray = DELAY_SWEEP,
     wrap_thresh: float = np.pi,
-    grid_method: str = 'nufft',
+    grid_method: str = 'spline',
 ) -> dict[str, np.ndarray]:
     """The odd/even phase model at each candidate readout delay. Ports
     calibrate_delay.m.
@@ -260,7 +268,7 @@ def calibrate_odd_even(
     Nx: int,
     ETL: int,
     fov_x_cm: float,
-    grid_method: str = 'nufft',
+    grid_method: str = 'spline',
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict[str, np.ndarray]]:
     """Calibration scan -> (kxo, kxe, a, sweep): the readout delay, calibrated
     by sweep_delay/select_best_delay and applied to the odd/even readout
@@ -339,7 +347,7 @@ def process_epi_frame(
     ETL: int,
     Nshots: int,
     fov_x_cm: float,
-    grid_method: str = 'nufft',
+    grid_method: str = 'spline',
 ) -> np.ndarray:
     """One EPI frame of raw shots [Nfid, Ncoils, ETL*Nshots] (acquisition
     order, one shot's echoes contiguous) -> zero-filled [Nx, Ny, Nz, Nc]:
@@ -362,7 +370,7 @@ def grid_noise(
     Nx: int,
     ETL: int,
     fov_x_cm: float,
-    grid_method: str = 'nufft',
+    grid_method: str = 'spline',
 ) -> np.ndarray:
     """Noise-scan readouts [Nfid, Ncoils, Nacq] through the same whitening,
     regridding and odd/even correction as the EPI data,
@@ -837,6 +845,7 @@ def write_output(
             f.create_dataset('cc_evals', data=cc_info['cc_evals'].astype(np.float32))
         f.attrs['seqname'] = paths.seqname
         f.attrs['fov'] = np.asarray(sp.fov)
+        f.attrs['volume_tr'] = sp.volume_tr
         f.attrs['fov_degre'] = np.asarray(sp.fov_degre)
         f.attrs['t_ref_s'] = utils.nominal_te_s(paths.scan_info, sp.ETL)
         if sp.TE_degre is not None:
@@ -871,6 +880,7 @@ def preprocess(cfg: PreprocessConfig, seqname: str, a: np.ndarray | None = None)
     """Run the whole pipeline for one sequence; returns the output path.
     `a` overrides the odd/even phase estimate (tests, validation)."""
     paths = set_seq_paths(cfg, seqname)
+    check_inputs(cfg, paths)
     sp = load_seq_params(paths.scan_info)
     print(f'=== {seqname} ===')
     grid_epi(cfg, paths, a)

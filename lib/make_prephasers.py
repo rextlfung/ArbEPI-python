@@ -6,8 +6,7 @@ axes share that one (longest-needed) duration rather than each keeping its
 own independently-computed one, since a pypulseq block's duration is set by
 its longest gradient event anyway -- a shorter axis-specific duration would
 just mean that axis's own trapezoid finishes early and idles for the rest
-of the block, with no benefit (a real, if not previously live, consistency
-bug in this port; tests/test_make_prephasers.py guards it).
+of the block, with no benefit (tests/test_make_prephasers.py guards it).
 """
 
 import math

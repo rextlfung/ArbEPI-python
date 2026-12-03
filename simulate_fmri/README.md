@@ -12,31 +12,33 @@ activation in the reconstructed series. `study.py` repeats an experiment and
 `analysis.py` has the tools to analyze the repetitions: overlays on the
 anatomical image, ROC curves, test-retest reliability.
 
+**Start with [`quickstart.ipynb`](../quickstart.ipynb)** (repo root): a small session simulated,
+preprocessed, reconstructed and scored in about 5 minutes on a CPU. `demo.ipynb` is a
+full-size study (GPU, hours).
+
 ```
-                         ┌─ session.py ─► scanarchives/*.h5 ─► preprocess ─► <name>_preprocessed.h5 ─┐
-scan_info.mat ───────────┤   raw readouts of all four scans                                           ├─► recon.sense ─► analyze.score
- (sequences/ArbEPI.py)   └─ ideal.py ───────────────────────────────────► <name>_preprocessed.h5 ────┘        against <name>_truth.h5
+scan_info.mat ──► session.py ──► scanarchives/*.h5 ──► preprocess ──► <name>_preprocessed.h5 ──► recon.sense ──► analyze.score
+ (sequences/ArbEPI.py)          raw readouts of all four scans                                                    against <name>_truth.h5
 ```
 
-There are two levels of fidelity.
+`session.py` writes the raw ADC readouts of the noise scan, EPIcal, deGRE and
+ArbEPI, which `preprocess/` then reads as it reads a scan: ramp-sampled readouts
+with a readout delay and odd/even phase; a B0 map from the head's susceptibility,
+with breathing; decay and BOLD (an R2* change) at every sample's own time; any
+number of activated regions, each with its own haemodynamic delay; 32 receive
+coils whose sensitivities `preprocess/` estimates from the simulated deGRE;
+thermal noise with a coil covariance plus physiological noise; and spins on a grid
+finer than the acquisition (intravoxel dephasing, partial volume).
 
-| | `session.py` (raw data) | `ideal.py` |
-|---|---|---|
-| Writes | raw ADC readouts of the noise scan, EPIcal, deGRE and ArbEPI | k-space on the Cartesian grid, already in recon's format |
-| Then | `preprocess/` runs on it, as on a scan | nothing; `recon/` reads it directly |
-| Readout | ramp-sampled on `kxo`/`kxe`, with a readout delay and odd/even phase | ideal |
-| Field | B0 map from the head's susceptibility; breathing | none |
-| Decay and BOLD | at every sample's own time; BOLD is an R2* change | decay per echo; BOLD is an amplitude change |
-| Activated regions | any number, each with its own haemodynamic delay; default visual and both motor areas | one (visual) |
-| Coils | 32 loops, sensitivities estimated by ESPIRiT from the simulated deGRE | given to the recon |
-| Noise | thermal with a coil covariance, plus physiological | thermal, white |
-| Object grid | finer than the acquisition (intravoxel dephasing, partial volume) | the acquisition's |
-| Built on | this repo's signal model (`forward.py`) and task model (`task.py`); SNAKE's phantom | [SNAKE-fMRI](https://github.com/mind-inria/snake-fmri)'s acquisition engine |
-| Use it for | how the whole pipeline behaves on realistic data | isolating sampling, ordering and noise; an exact reference |
+`from_real.py` is a second option: a real object, coils and field, but k-space
+synthesized by the recon's own operator (see "Activation injected into a real
+run" below). Conclusions should hold on both, then on a scan.
 
-`from_real.py` is a third option: a real object, coils and field, but
-k-space synthesized by the recon's own operator (see "Activation injected into
-a real run" below). Conclusions should hold on all of them, then on a scan.
+Until 2026-12 an "ideal" mode also wrote Cartesian k-space straight into recon's
+format through [SNAKE-fMRI](https://github.com/mind-inria/snake-fmri)'s
+acquisition engine (`simulate_fmri/ideal.py` and its helpers, in git history);
+it was removed with the SNAKE dependency, whose BrainWeb phantom `phantom.py`
+now loads itself, with identical results.
 
 ## Layout
 
@@ -50,48 +52,42 @@ a real run" below). Conclusions should hold on all of them, then on a scan.
 | `physio.py` | Physiological noise: BOLD-like, cardiac, respiratory, drift |
 | `study.py` | Repetitions of an experiment through `preprocess/` and `recon/`, resumable; `python -m simulate_fmri.study` |
 | `analysis.py` | Overlays, ROC curves, the mixed-binomial test-retest model (all taking any statistic map, e.g. `analyze/`'s t-scores), true signals and aliasing |
-| `ideal.py` | `simulate()` and `python -m simulate_fmri.ideal`: SNAKE's engine, output in recon's format |
 | `from_real.py` | `build_testbed()` and `python -m simulate_fmri.from_real`: known activations injected into a real fully sampled run (needs only the `recon` extra) |
-| `sampler.py`, `engine.py`, `handlers.py`, `export.py` | The ideal mode's SNAKE sampler, engine and activation handler, and its export |
 | `protocol.py` | `load_protocol()`: the acquisition recorded in `scan_info.mat` |
-| `phantom.py` | BrainWeb at 3 T, an analytic phantom, the head outline and air cavities |
+| `phantom.py` | BrainWeb at 3 T, an analytic phantom, the activation regions, the head outline and air cavities |
 | `demo.ipynb` | The visual-motor study: four 320 s runs simulated, preprocessed and reconstructed; contrast, spectra, the reconstructions scored against the truth |
 
 Tests: `tests/test_simulate_fmri_task.py` (the response against a brute-force
 convolution), `..._analysis.py` (ROC, the reliability model on data with known
 rates), `..._study.py`, `tests/test_simulate_fmri_forward.py` (the signal model against a
 brute-force sum), `..._models.py` (field, coils, physiology), `..._session.py`
-(sessions through the real `preprocess()`), `test_simulate_fmri.py` (ideal mode),
+(sessions through the real `preprocess()`),
 `test_simulate_fmri_from_real.py` (building a testbed; scoring it is
 `tests/test_analyze_score.py`'s).
 
 ## Setup
 
-One venv holds SNAKE, `preprocess/`'s dependencies and `recon/`, so a session
+One venv holds the simulation, `preprocess/`'s dependencies and `recon/`, so a session
 can be simulated, preprocessed, reconstructed and scored without switching:
 
 ```bash
 UV_PROJECT_ENVIRONMENT=.venv-simulate uv sync --extra simulate --extra preprocessing --extra recon --extra test
 ```
 
-- **snake-fmri is pinned to a GitHub commit.** The PyPI release (0.2.0) predates
-  the `FOVConfig` API the upstream documentation describes.
-- **`ismrmrd` is held below 1.15**, which made a header argument required that
-  SNAKE's MRD writer does not pass.
-- **cupy is not installed**: `[tool.uv] override-dependencies` narrows SNAKE's
-  `mri-nufft[finufft,cufinufft]` to `mri-nufft[finufft]`. SNAKE logs
-  `Cupy not available, using CPU.`; that is expected.
 - **GERecon is not needed.** `preprocess/` reads simulated archives with h5py
   (`preprocess.utils.ArchiveReader` recognizes them).
 - **The B0 map needs julia**, as for real data (`preprocess/README.md`).
 - The raw-data simulation uses torch, on the GPU when there is one.
 
-BrainWeb is downloaded on first use (about 40 s) and cached in `~/.cache`.
+BrainWeb is downloaded on first use (about 40 s, by `brainweb-dl`) and cached in
+`~/.cache/brainweb` and `~/.cache/arbepi` (`ARBEPI_CACHE_DIR`).
 `--phantom ellipsoid` needs no download.
 
 ## Quick start
 
-Run everything from the repository root.
+Run everything from the repository root. This is the default protocol, which wants a GPU; for a
+quick run on a CPU use a small protocol (`load_params(N=(48, 40, 24), res=4e-3, R=4, ETL=24, ...)`, as
+`quickstart.ipynb` does) and `--phantom ellipsoid --coils 16 --device cpu`.
 
 ```bash
 export UV_PROJECT_ENVIRONMENT=.venv-simulate
@@ -106,7 +102,7 @@ $PY -m simulate_fmri.session output/scan_info.mat $OUT --name sim
 
 # 3. Preprocess and reconstruct, as for a real scan
 $PY -m preprocess.batch_preprocess $OUT sim
-$PY -m recon.sense $OUT sim --reg wavelet-tv --B0 --hp-weight 3 --volume-tr 0.506 --tag hp3
+$PY -m recon.sense $OUT sim --reg wavelet-tv --B0 --hp-weight 3 --tag hp3
 
 # 4. Score against the truth
 $PY -m analyze.score $OUT/sim_truth.h5 \
@@ -114,10 +110,7 @@ $PY -m analyze.score $OUT/sim_truth.h5 \
 ```
 
 Any `scan_info.mat` works in step 2, including one from a past session, which
-simulates that session's acquisition. The ideal mode replaces steps 2 and 3's
-first line: `$PY -m simulate_fmri.ideal output/scan_info.mat $OUT --name sim`
-writes `$OUT/recon/sim_preprocessed.h5` directly (score against that file
-instead of `sim_truth.h5`).
+simulates that session's acquisition.
 
 Options of `simulate_fmri.session`:
 
@@ -191,7 +184,7 @@ are typical values, not constants.
 
 Regions are ellipsoids of gray matter given in mm (`Anatomy.rois`; a list of
 ellipsoids for a two-sided region). They must not overlap, and there is one
-`Activation` per region. `occipital` is SNAKE's occipital ellipsoid; `motor` is
+`Activation` per region. `occipital` is an ellipsoid in the occipital cortex (SNAKE-fMRI's, converted to mm); `motor` is
 one ellipsoid per hemisphere at the hand area's usual stereotaxic coordinates,
 (±38, −22, 56) mm.
 
@@ -242,10 +235,10 @@ $PY -m analyze.score $TB/recon/tb_preprocessed.h5 \
     $TB/recon/sense_wavelet-tv_b0_hp3/tb_recon.h5 --json hp3.json --png hp3.png
 ```
 
-Unlike `session.py` and `ideal.py` this simulates no scanner: the object,
+Unlike `session.py` this simulates no scanner: the object,
 coils and field are those of a real, fully sampled acquisition, and only the
 activation and the noise are synthetic. It needs the `recon` extra
-(`.venv-recon`), not SNAKE. It writes a `<name>_preprocessed.h5` that
+(`.venv-recon`). It writes a `<name>_preprocessed.h5` that
 `recon.sense` reads as is: the object is the B0-SENSE CG reconstruction of the
 fully sampled run's mean frame; each frame applies another run's real sampling
 mask to it with the fully sampled run's echo times (`--timing masks` uses that
@@ -339,10 +332,6 @@ the uncorrected values would count it twice.
 | `physio/*` | the physiological time courses per excitation |
 | `tissues`, `brain_mask`, `image_rest` | |
 
-`simulate_fmri.ideal` writes `<name>.mrd` (SNAKE's file) and
-`recon/<name>_preprocessed.h5` with the same `truth` group inside it, for its
-one region (`block_occipital`).
-
 ## Checked against the real pipeline
 
 The study of `demo.ipynb`: the default protocol (2.4 mm, 90 × 90 × 60, R = 10)
@@ -400,7 +389,3 @@ Times and disk for the study are under "Repeating an experiment". A single
 3–5 min to reconstruct without B0, and 40 min with it at the default 32 time
 segments, after a 75 min power iteration for the B0 operator's norm unless
 `--sigma1A` is passed (it measured 1.488). Its archives take 1.8 GB.
-
-Running `preprocess/` on a simulated session also found that
-`preprocess/grid_resize.py` places the deGRE maps 1.2 mm from the EPI's frame
-in z, and 0.3 mm in x and y (`docs/review-findings.md` item 263).

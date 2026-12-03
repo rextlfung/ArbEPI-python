@@ -12,10 +12,10 @@ edge sharpness.
 The truth file holds, in `truth/`: `x0` (the noise-free mean image),
 `roi_masks` (regions, x, y, z), `waveforms` (regions, frames; zero-mean, peak
 1) and the attributes `roi_names`, `amp` (peak fractional change; a per-region
-`amps` is preferred when present); and the file attribute `volume_tr`. Three
+`amps` is preferred when present); and the file attribute `volume_tr`. Two
 producers write it: simulate_fmri/from_real.py (known activations injected
-into a real fully sampled run), and simulate_fmri/session.py and ideal.py
-(simulated sessions).
+into a real fully sampled run) and simulate_fmri/session.py (simulated
+sessions).
 
     python -m analyze.score <truth.h5> <recon.h5> [--json out.json] [--png out.png]
         [--title T] [--roi i]
@@ -63,8 +63,8 @@ def score(fn_truth: str, fn_recon: str, cutoff_hz: float = 0.15,
         tr = float(f.attrs["volume_tr"])
         g = f["truth"]
         x0 = np.abs(g["x0"][()])
-        rois, waves = g["roi_masks"][()], g["waveforms"][()]
-        names = list(g.attrs["roi_names"])
+        rois, waves = g["roi_masks"][()].astype(bool), g["waveforms"][()]
+        names = [n.decode() if isinstance(n, bytes) else str(n) for n in g.attrs["roi_names"]]
         amp = float(g.attrs["amp"])
         # one peak fractional change per ROI when the truth has them (simulated
         # sessions: regions differ in tissue mix), else the shared one
@@ -135,7 +135,7 @@ def panel(fn_truth: str, fn_recon: str, fn_png: str, title: str = "", roi: int =
     with h5py.File(fn_truth, "r") as f:
         g = f["truth"]
         x0 = np.abs(g["x0"][()])
-        rois, waves = g["roi_masks"][()], g["waveforms"][()]
+        rois, waves = g["roi_masks"][()].astype(bool), g["waveforms"][()]
     obj, _ = object_masks(x0, 0.1)
     with h5py.File(fn_recon, "r") as f:
         X = np.abs(f["X_recon"][()])

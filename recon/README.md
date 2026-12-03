@@ -13,8 +13,9 @@ are two kinds of reconstruction:
   (`operators.py`) and $g$ is a **regularizer** (`regularizers.py`). The
   regularizer determines which **solver** (`solvers.py`) is used.
 
-`demo.ipynb` runs every reconstruction type on a real dataset and shows the
-results. Start there if you want to see what each option does.
+**Start with a notebook:** [`demo.ipynb`](demo.ipynb) runs every reconstruction type on a real
+dataset; [`demo_custom.ipynb`](demo_custom.ipynb) runs on a small synthetic one, on a CPU, and shows
+how to bring your own k-space, use the Python API and plug in your own regularizer.
 
 ## Layout
 
@@ -25,8 +26,10 @@ results. Start there if you want to see what each option does.
 | `solvers.py` | `pogm_restart` (POGM/FPGM/PGM), `pdhg` (primal-dual), `cg` |
 | `sense.py` | `run_sense()` and the `python -m recon.sense` command line |
 | `rss.py` | `run_rss()` and the `python -m recon.rss` command line |
-| `utils.py` | File I/O, spectral-norm estimation, the tSNR report, and one-off analyses |
-| `demo.ipynb` | Worked examples on `20260915ball/2_6x_2.4mm` |
+| `utils.py` | File I/O, spectral-norm estimation and the tSNR report |
+| `studies.py` | One-off studies behind the defaults (segment-count sweep, benchmark, comparison with the Julia code); nothing else uses them |
+| `demo.ipynb` | Worked examples on a real scan |
+| `demo_custom.ipynb` | Your own data and your own regularizer, on a synthetic dataset |
 
 Tests mirror this: `tests/test_recon_<module>.py`.
 
@@ -48,7 +51,7 @@ that build doesn't fit your GPU, pin a different one in `pyproject.toml`
 (a `[[tool.uv.index]]` for the PyTorch CUDA index plus a `[tool.uv.sources]`
 entry for `torch`) and re-lock, rather than installing it by hand.
 
-Notebooks (`demo.ipynb`) use the plain `python3` kernel, and `ipykernel` is in
+Notebooks use the plain `python3` kernel, and `ipykernel` is in
 the `recon` extra (as is `nbclient`, for executing notebooks from a script), so an editor can use `.venv-recon/bin/python` as the kernel
 directly. To run Jupyter itself, layer it on with `--with` rather than
 installing it into the env (the next sync would remove it):
@@ -60,34 +63,51 @@ uv run --extra recon --with jupyter jupyter lab recon/demo.ipynb
 uv run --extra recon --with nbconvert jupyter nbconvert --to notebook --execute --inplace recon/demo.ipynb
 ```
 
-Run everything from the repository root (`recon/` imports helpers from
-`preprocess/`). Everything also runs on CPU, just much more slowly; the
+Run everything from the repository root. Everything also runs on CPU, just much more slowly; the
 device defaults to `cuda` when a GPU is available and `cpu` otherwise
 (`--device` overrides it).
 
 ## Inputs
 
-One file, `<datdir>/recon/<seq>_preprocessed.h5`, as written by `preprocess/`:
+One file, `<datdir>/recon/<seq>_preprocessed.h5`, normally written by `preprocess/`:
 
-| Dataset / attr | Contents | Needed for |
+| Dataset | Shape | Needed for |
 |---|---|---|
-| `ksp_epi_zf` | (Nx, Ny, Nz, Ncoils, Nframes) zero-filled k-space (whitened, and coil-compressed unless preprocessed with `compress=False`) | everything |
-| `omegas`, `echo_times` | (Ny, Nz, Nframes) sampling mask, and each sample's time since excitation (s) | everything |
-| attrs `noise_var`, `whitened` | thermal-noise variance of `ksp_epi_zf`; whether a noise scan whitened it | scaling |
-| `smaps` | (Nx, Ny, Nz, Ncoils) ESPIRiT sensitivity maps, in the same coil space as `ksp_epi_zf` | SENSE |
-| `b0_map` | (Nx, Ny, Nz) B0 field map in Hz on the EPI grid | `--B0` |
-| `r2star_map`, attr `t_ref_s` | (Nx, Ny, Nz) R2* map in 1/s, and the nominal-TE reference time | `--R2star` |
+| `ksp_epi_zf` | (Nx, Ny, Nz, Ncoils, Nframes) complex64; zero-filled k-space, kx fully sampled | everything |
+| `omegas` | (Ny, Nz, Nframes) bool; the (ky, kz) sampling mask. Every frame has the same number of samples | everything |
+| `smaps` | (Nx, Ny, Nz, Ncoils) complex64; sensitivity maps, in the coil space of the k-space. Renormalized to unit RSS on load | SENSE |
+| `echo_times` | (Ny, Nz, Nframes), **s** since excitation of each sample | `--B0` |
+| `b0_map` | (Nx, Ny, Nz), Hz | `--B0` |
+| `r2star_map` | (Nx, Ny, Nz), 1/s | `--R2star` |
+
+| Attribute | | Needed for |
+|---|---|---|
+| `fov` | (3,), **m** along x, y, z; only sets the voxel size of the output | the command line |
+| `noise_var` | thermal-noise variance of a k-space sample | optional: scaling ([below](#scaling-so-that-λ-means-what-the-paper-says)) |
+| `volume_tr` | s | `--hp-weight` (or `--volume-tr`; files from before 2026-12 don't have it) |
+| `t_ref_s` | the nominal TE, s | `--R2star` |
 
 It also holds `ksp_calib` (the fully sampled central calibration region), the
-whitening/compression matrices and deGRE-grid QA volumes; see preprocess/demo.ipynb.
+whitening/compression matrices and deGRE-grid QA volumes; see
+[preprocess/README.md](../preprocess/README.md#outputs).
+
+### Your own data
+
+Nothing else is needed, so k-space from any source can be reconstructed by writing
+that file. Conventions: x is the readout (fully sampled); arrays are in (x, y, z)
+order with DC and the image center at index `N // 2` on every axis, for a centered,
+orthonormal FFT, `fftshift(fftn(ifftshift(image), norm="ortho"))`; values at
+unsampled locations are ignored. Chunk `ksp_epi_zf` by frame (it is read that way).
+Whiten the coils and give `noise_var` if you use `--reg mslr`, whose weights assume
+it. [`demo_custom.ipynb`](demo_custom.ipynb) writes such a file from a phantom.
 
 ## Quick start
 
 ```bash
 export UV_PROJECT_ENVIRONMENT=.venv-recon
 PY="uv run --extra recon python"
-DAT=/StorageRAID/rexfung/20260915ball
-SEQ=2_6x_2.4mm
+DAT=/path/to/session
+SEQ=run1
 
 # Root-sum-of-squares
 $PY -m recon.rss $DAT $SEQ
@@ -106,7 +126,7 @@ $PY -m recon.sense $DAT $SEQ --reg mslr --B0 \
 $PY -m recon.sense $DAT $SEQ --reg wavelet-tv --B0 --frames 0-9
 
 # Temporal stability (tSNR, drift, fluctuation) of any saved reconstruction
-$PY -m recon.utils tsnr $DAT/recon/rss/${SEQ}_recon.nii.gz --tr 1.0
+$PY -m recon.utils tsnr $DAT/recon/rss/${SEQ}_recon.nii.gz --tr <volume TR>
 ```
 
 By default the warm-up frames are skipped: preprocessing records their count
@@ -116,22 +136,72 @@ first frame reconstructed is saved as `first_frame`). Use `--frames` (absolute i
 e.g. `0-9` or `0,5,7`) and `--niter` to try settings quickly
 before a full run. `--b0map <file.h5>` swaps in a different `b0_map` (and implies
 `--B0`); its output goes to the same `sense_<reg>_b0/` directory, so it replaces a
-run with the preprocessed map unless you move that first. From Python, `run_sense(...)` takes the same options and
-returns the result in memory instead of saving it (see `demo.ipynb`).
+run with the preprocessed map unless you move that first (or use `--tag`).
+
+### Options of `recon.sense`
+
+| Option | Default | |
+|---|---|---|
+| `--reg` | required | `none`, `mslr` or `wavelet-tv` |
+| `--B0`, `--b0map FILE`, `--R2star` | off | the [encoding operator](#encoding-operators-operatorspy) |
+| `--L`, `--nbins` | 32, 128 | B0 time segments, histogram bins |
+| `--sigma1A` | measured | spectral norm of A. For the B0 operators the power iteration can take longer than the reconstruction, so pass the printed value to later runs with the same maps |
+| `--niter` | none 150, mslr 200, wavelet-tv 100 | iterations |
+| `--frames` | all | e.g. `0-9` or `0,5,7` |
+| `--tag` | | suffix of the output directory, to keep runs apart |
+| `--device` | cuda if available, then cpu | see [Running out of memory](#running-out-of-memory) |
+| **`--reg mslr`**: `--patch`, `--stride` | `6 6 6`, the patch size | repeat for more scales; `--patch full` is the whole volume |
+| `--lambda-global` | R | scales the weights |
+| `--mom`, `--conv-tol` | pogm, then fpgm, then pgm; 1e-5 | solver and early stopping (0 = off); see [Running out of memory](#running-out-of-memory) |
+| `--no-cycle-spin`, `--cycle-spin-seed` | on, 0 | [cycle spinning](#multi-scale-low-rank-multiscalelowrank) |
+| `--init`, `--dc-chunk` | | continue a run; save GPU memory |
+| **`--reg wavelet-tv`**: `--lamb-l1`, `--lamb-tv` | 0.005, 0.005 | weights |
+| `--wave`, `--levels` | `db4`, 3 | wavelet |
+| `--lamb-ttv`, `--joint`, `--trace-every` | 0, off, 5 | temporal TV; solve all frames together; cost trace |
+| **any**: `--hp-weight`, `--hp-cutoff`, `--volume-tr` | 0, 0.15 Hz, from the file | [temporal high-pass](#temporal-regularization) |
+
+### From Python
+
+`sense.main(datdir, seq, reg, ...)` is the command line as a function (saves, returns the
+output path without extension). `run_sense(fn_ksp=..., fn_smaps=..., reg=..., ...)` returns the
+result in memory. Its arguments are the options with underscores, except: `fn_b0map=` (the file) for
+`--B0`, `r2star_map=` and `t_ref_s=` for `--R2star`, `frames=` (a list), `niters`, `L_b0`,
+`nbins_b0`, `patch_sizes`/`strides` (lists of 3-tuples; the volume's shape for `full`),
+`cycle_spin_seed=None` for `--no-cycle-spin`, `fn_init`, `hp_cutoff_hz`, `volume_tr_s`. The
+defaults are the command line's.
+The pieces (operator, solver) are shown in `demo_custom.ipynb`.
+
+### Running out of memory
+
+With neither `--device` nor `--mom` given (`device=None`, `mom=None` in Python), a
+reconstruction runs on the GPU when there is one, and if it runs out of memory, retries:
+for `--reg mslr` with FPGM, then PGM (each keeps less solver state), and then the same
+sequence on the CPU, which has far more memory but is much slower. A measured spectral
+norm is reused, so a retry does not repeat the power iteration. Giving `--device` or
+`--mom` keeps it to that device or that solver.
+
+### GPU memory
+
+In units of one complex image series, `8 · Nx · Ny · Nz · Nframes` bytes: `--reg none` a few;
+`mslr` about 10 per scale with `--mom pgm` (more with `fpgm`, and `pogm`), plus three k-space-sized arrays of
+Ncoils/R each (none of them with `--dc-chunk`); joint `wavelet-tv` about 35. Per-frame `wavelet-tv`
+needs little. If it does not fit: fewer `--frames` at a time, `--dc-chunk`, `--mom pgm`.
 
 ## Outputs
 
 | Command | Output |
 |---|---|
-| `recon.rss` | `<datdir>/recon/rss/<seq>_recon.{nii.gz,json}` |
+| `recon.rss` | `<datdir>/recon/rss/<seq>_recon.{h5,nii.gz,json}` (the `.h5` holds only `X_recon`, real) |
 | `recon.sense` | `<datdir>/recon/sense_<reg>[_b0\|_b0r2star]/<seq>_recon[_frames…].{h5,nii.gz,json}` |
 
 - `.nii.gz` — magnitude image (Nx, Ny, Nz, Nframes), for viewing in FSLeyes,
   ITK-SNAP, etc.
-- `.json` — every setting used (regularizer, λ, patch sizes, L, …), the
-  acceleration factor R, $\sigma_1(A)$, runtime and final costs.
-- `.h5` — the complex image `X_recon`, the per-scale components `X`
-  (low rank only), the sampling mask `omega`, and the per-iteration traces
+- `.json` — every setting used (regularizer, λ, patch sizes, L, …), the volume TR
+  (`volume_tr`, which `analyze/` reads), the
+  acceleration factor R, $\sigma_1(A)$, runtime and final costs. `L_b0` is the number of
+  B0 time segments (`--L`); `L` is the Lipschitz constant of the low-rank solver.
+- `.h5` — the complex image `X_recon` (Nx, Ny, Nz, Nframes), the per-scale components `X`
+  (Nx, Ny, Nz, Nframes, Nscales; one scale unless `--reg mslr`), and the per-iteration traces
   `dc_costs` (for CG: relative residuals), `reg_costs`, `restarts`,
   `rel_changes` (POGM), and under `trace/` the diagnostics of the other
   solvers: PDHG (`--reg wavelet-tv`) `iter`, `dc_cost`, `reg_cost` every
@@ -139,7 +209,9 @@ returns the result in memory instead of saving it (see `demo.ipynb`).
   operator and one regularizer pass, about 6% of a run at 5) and `rel_change`
   (primal change per iteration), with a leading frame axis for the per-frame
   solver; CG `rel_residual`. The `.json` records `n_iters` (iterations run) and,
-  where there is a stopping rule (POGM, CG), `converged`. PDHG always runs its
+  where there is a stopping rule (POGM, CG), `converged`. The sampling mask is not
+  repeated here (`omegas` in the preprocessed file; files from before 2026-12 also
+  hold it, as `omega`, broadcast over kx). PDHG always runs its
   `--niter` iterations, so read its trace for convergence: the primal objective
   is not monotone in a primal-dual method, only its trend is meaningful.
 
@@ -273,7 +345,7 @@ quantitative imaging).
 
 - **Proximal gradient (POGM / FPGM / PGM)** for `mslr`:
   $x^{+} = \operatorname{prox}_{g/L}\!\big(x - \tfrac1L \nabla f(x)\big)$ with
-  momentum (and gradient restart), $L = \sigma_1(A)^2$. The prox of the
+  momentum (and gradient restart), $L = K(\sigma_1(A)^2 + \mu)$ for $K$ scales. The prox of the
   nuclear norm is singular-value soft-thresholding,
   $\operatorname{prox}_{\beta\|\cdot\|_*}(M) = U \max(\Sigma - \beta, 0) V^H$.
 - **Primal-dual (PDHG / Condat-Vu)** for `wavelet-tv`: the problem is written
@@ -312,21 +384,20 @@ varies along the echo train (~70 ms here), this is approximated with
 $e^{i 2\pi \Delta f(r) t_l}$, then transformed and combined per sample with
 interpolation weights. The weights come from mirtorch's `mri_exp_approx`.
 - `L = 32` segments. A sweep at the real echo-train length (`python -m
-  recon.utils sweep`) shows a sharp transition around L ≈ 27–32. L = 6 barely
+  recon.studies sweep`) shows a sharp transition around L ≈ 27–32. L = 6 barely
   helps; L = 32 is the smallest value with under 1% forward-model error.
 - `nbins = 128` histogram bins for the fit. The mirtorch default of 20 made the
   fit ill-conditioned on real field maps, causing signal loss and speckle. A
   warning is printed if the fit looks ill-conditioned.
 - The histogram spans the map's whole range, so the field map is first clipped
   to its 0.1–99.9 percentile range (`b0_clip_percentile`, `clip_b0_outliers`;
-  0 disables). A few diverged voxels (up to −4.7 MHz in 10–50 of 486k voxels on
-  20260922xiaokai, before preprocessing dropped mask islands) otherwise make
-  every bin kilohertz wide and disable the correction everywhere.
+  0 disables). A few diverged voxels would otherwise make every bin kilohertz wide
+  and disable the correction everywhere.
 - Sign convention (Sutton, Noll & Fessler 2003): the forward model multiplies
   the image by $e^{+i 2\pi \Delta f(r) t}$ before the FFT.
 - Each segment is a full SENSE transform, so cost grows linearly with L: one
   forward + adjoint over 30 frames of a 240×240×45, 18-coil dataset takes
-  5.8 s at L = 6 and 30.6 s at L = 32 (`python -m recon.utils benchmark`).
+  5.8 s at L = 6 and 30.6 s at L = 32 (`python -m recon.studies benchmark`).
 
 **`SENSE_B0_R2star`** — also models magnitude decay. The field becomes complex,
 $\psi(r) = i 2\pi \Delta f(r) - R_2^*(r)$, and each segment's phasor is
@@ -390,26 +461,18 @@ $$g(X_1,\dots,X_K) = \sum_k \lambda_k \sum_{\text{patches } b} \|P_b(X_k)\|_*$$
   prediction A x and the residual on the GPU: three tensors of Nc / R times an
   image series each (7.7 GB each for 516 frames of 23 coils at R = 10 on a
   136 x 136 x 44 grid). The result is the same up to the order the cost is
-  summed (tested, with and without `--hp-weight`). A is applied frame by frame
-  either way, so the chunk size changes neither the result nor the speed (8 frames
-  of run C, B0, on a GPU shared with another job: 0.22 s/frame for the whole-series
-  product and for chunks of 1, 2 and 4, 0.16 for 8): it only sets how many frames of
-  k-space are on the device (15 MB each at that size), so any value from 1 to a few
-  dozen will do. Measured on run C (516 frames, 23 coils, 136 x 136 x 44, one 9^3 local
-  scale, PGM, a card with 38 GB free): without it the first iteration ran out of memory
-  at 35.7 GB allocated, asking for 7.2 GB more; with `--dc-chunk 8` the k-space load left
-  7.7 GB more free and a 100-iteration run fit, at a peak of 35.9 GB allocated over its
-  first iterations. The rest of that peak is the solver's own image-sized buffers (3.4 GB
-  each for 516 frames), which this does not touch: at this size it is a fit, not a
-  comfortable margin.
+  summed. A is applied frame by frame
+  either way, so the chunk size changes neither the result nor the speed; any value from
+  1 to a few dozen will do. (A 516-frame, 23-coil, 136 x 136 x 44 run then just fits in
+  38 GB; the rest of the peak is the solver's image-sized buffers.)
 - The weights follow the paper's eq. 4,
   $\lambda_k = \lambda_{\text{global}} \big(\sqrt{p_k} + \sqrt{N_t} + \sqrt{\log(N_{\text{vox}} N_t / \max(p_k, N_t))}\big)$
   with $p_k$ the number of voxels per patch — the expected largest singular
   value of a unit-variance Gaussian noise patch.
 - Early stopping: iterations stop when the relative change drops below
   `--conv-tol` (default 1e-5); `--conv-tol 0` always runs `--niter`.
-- If the GPU runs out of memory, the command line falls back from POGM to FPGM
-  to PGM (each keeps less solver state). It never switches to CPU mid-run.
+- If it runs out of memory it falls back to FPGM, then PGM, then the CPU
+  ([Running out of memory](#running-out-of-memory)).
 
 ### Scaling, so that λ means what the paper says
 
@@ -461,8 +524,7 @@ Two optional terms couple the frames; any of them makes the solve joint
   for CG, MSLR and wavelet-TV. Needs the volume TR: `--volume-tr`, or the
   k-space file's `volume_tr` attr. How each solver takes it: CG adds $\mu P$
   to its normal equations (exact); wavelet-TV makes it a PDHG dual block with
-  a closed-form prox, so the step size doesn't depend on $\mu$ (review item
-  262: as a smooth term, $\mu = 30$ left 100 iterations far from converged);
+  a closed-form prox, so the step size doesn't depend on $\mu$;
   MSLR adds it to the gradient, which cuts POGM's step to
   $1/(N_{scales}(1+\mu))$, so keep $\mu$ modest there or raise `--niter`.
 - **`--lamb-ttv L`** (`wavelet-tv`): $+L\|D_t x\|_1$, temporal TV with a
@@ -472,8 +534,7 @@ Two optional terms couple the frames; any of them makes the solve joint
   denoising of each voxel's time series, a warm-started inner FISTA on its
   dual), not as a dual block of $G$: there its dual grows by
   $\sigma\|D_t x\|$ per iteration, tiny for a near-static image next to $L$,
-  and in 100 iterations every $L$ above ~0.04 gave the same image (review item
-  263).
+  and in 100 iterations every $L$ above ~0.04 gave the same image.
 
 With incoherent sampling (a new random mask every frame) the aliasing is
 roughly white in time, so a temporal penalty above the cutoff removes only
@@ -490,8 +551,7 @@ Not part of `recon/`: `python -m analyze.score <truth.h5> <recon.h5>` (see
 a `<name>_recon.h5` against a file with a `truth` group, which
 [`simulate_fmri/`](../simulate_fmri/README.md) writes -- from a simulated
 session, or from a real fully sampled run with activation injected
-(`python -m simulate_fmri.from_real`). This was `recon/testbed.py` until
-2026-10-13.
+(`python -m simulate_fmri.from_real`).
 
 ## Performance notes
 
@@ -529,11 +589,8 @@ session, or from a real fully sampled run with activation injected
 
 - The low-rank solver, patch SVD and SENSE operator were ported from the Julia
   `../mslr-recon` and matched it on real data to float32 precision, with the
-  same iteration counts (`python -m recon.utils validate <julia .mat>`, which
+  same iteration counts (`python -m recon.studies validate <julia .mat>`, which
   disables the operator normalization to reproduce Julia).
-- The restructure into these modules was checked bit-for-bit against the
-  previous code on a seeded synthetic set; CG and all operators are
-  unchanged.
 - Tests cover operator adjoints and spectral norms, the B0 operators against a
   brute-force time-varying forward model, the R2* sign convention, the
   wavelet's adjoint and isometry, solver convergence, and end-to-end recovery
@@ -541,9 +598,23 @@ session, or from a real fully sampled run with activation injected
 
 ## Adding a regularizer
 
-A regularizer with a closed-form proximal operator (for POGM) provides
-`prox(X, step)` and `cost(X)`, like `MultiScaleLowRank`. One without (for
-PDHG) provides a linear operator `G`, a proximal operator `h_prox` for the
-function applied to `Gx`, and a bound `G_norm_squared` on $\|G\|^2$, like
-`WaveletTV`. Then add a `--reg` choice and a small `_solve_*` function in
-`sense.py` that builds the data-consistency gradient and calls the solver.
+To try one, call a solver directly; [`demo_custom.ipynb`](demo_custom.ipynb) does, in a few lines:
+
+- `solvers.pogm_restart(x0, fcost, fgrad, f_L, g_prox=prox, niter=...)` for a regularizer with
+  a proximal operator `prox(v, step)` (a soft threshold, a projection, a denoiser).
+- `solvers.pdhg` for one that is a function of a linear map, `h(Gx)`: it takes `G`, the prox of
+  `h`, and a bound on $\|G\|^2$.
+- Two things to do yourself that `run_sense` does: divide the k-space by
+  `sqrt(noise_var)`, and `A` by its spectral norm (`utils.estimate_spectral_norm`), which makes
+  `f_L = 1`.
+
+To make it a `--reg` choice, edit `sense.py` in four places: the name in `REGULARIZERS`, its
+options in `_cli`, a `_solve_*` function that builds the gradient and calls the solver (the
+existing three are templates), and the dispatch in `run_sense`. The existing solve functions
+call these methods of a regularizer object:
+
+| | `_solve_mslr` (`MultiScaleLowRank`) | `_solve_wavelet_tv*` (`WaveletTV`, `SpatioTemporalWaveletTV`) |
+|---|---|---|
+| penalty | `prox(X, step)`, and `last_cost`, set by each `prox` call | `G`, `h_prox`, `G_norm_squared`; `f_prox` (joint, may be `None`) |
+| cost | `cost(X)` | `cost(x)` |
+| other | `synthesis` (components → image), `Nscales`, `lambdas` | |

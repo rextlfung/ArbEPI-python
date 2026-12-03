@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 torch = pytest.importorskip('torch')
-pytest.importorskip('snake')
+pytest.importorskip('torch')
 pytest.importorskip('sigpy')
 pytest.importorskip('mirtorch')
 

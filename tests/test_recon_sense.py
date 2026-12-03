@@ -311,7 +311,7 @@ def test_run_sense_divides_kspace_by_recorded_noise_var(tmp_path):
         f.attrs["noise_var"] = 4.0
     r = run_sense(fn_ksp=fn_ksp, fn_smaps=fn_smaps, reg="none", niters=30, device=DEVICE)
     torch.testing.assert_close(r.X_recon, x_true / 2, atol=1e-3, rtol=1e-3)
-    # normalize_noise=False (what recon.utils.validate passes) skips the scaling
+    # normalize_noise=False (what recon.studies.validate passes) skips the scaling
     r = run_sense(fn_ksp=fn_ksp, fn_smaps=fn_smaps, reg="none", niters=30, device=DEVICE,
                   normalize_noise=False)
     torch.testing.assert_close(r.X_recon, x_true, atol=1e-3, rtol=1e-3)
@@ -412,3 +412,82 @@ def test_warmup_frames_are_skipped_unless_asked(tmp_path):
     assert explicit.X_recon.shape[-1] == 2 and explicit.meta["first_frame"] == 1
     assert torch.equal(default.X_recon, run_sense(**kw, frames=[2, 3, 4]).X_recon)
     assert default.meta["n_frames_discard"] == 2
+
+
+@pytest.mark.parametrize("kw, match", [
+    (dict(reg="mslr"), "needs patch_sizes"),
+    (dict(reg="mslr", patch_sizes=[(4, 4)]), "three positive integers"),
+    (dict(reg="mslr", patch_sizes=[(4, 4, 4)], strides=[(6, 6, 6)]), "uncovered voxels"),
+    (dict(reg="none", frames=[7]), "not within"),
+])
+def test_run_sense_rejects_bad_arguments_before_reconstructing(tmp_path, kw, match):
+    _, fn_ksp, fn_smaps = _phantom_setup(tmp_path, Nt=2)
+    with pytest.raises(ValueError, match=match):
+        run_sense(fn_ksp=fn_ksp, fn_smaps=fn_smaps, device=str(DEVICE), **kw)
+
+
+@pytest.mark.parametrize("args, match", [
+    (["--reg", "wavelet-tv", "--patch", "6", "6", "6"], "--patch only applies to --reg mslr"),
+    (["--reg", "none", "--init", "x.h5"], "--init only applies to --reg mslr"),
+    (["--reg", "mslr", "--lamb-ttv", "1"], "--lamb-ttv only applies to --reg wavelet-tv"),
+    (["--reg", "none"], "not found"),
+])
+def test_command_line_rejects_inapplicable_options(tmp_path, monkeypatch, capsys, args, match):
+    from recon import sense
+
+    monkeypatch.setattr("sys.argv", ["sense", str(tmp_path), "seq", *args])
+    with pytest.raises(SystemExit):
+        sense._cli()
+    assert match in capsys.readouterr().err
+
+
+def test_running_out_of_memory_falls_back_to_lighter_solvers_then_the_cpu(monkeypatch):
+    """No device/mom given: GPU with POGM, FPGM, PGM, then the CPU likewise, keeping a
+    measured sigma1A; a given device or mom is the only one tried."""
+    import recon.sense as rs
+
+    tried = []
+
+    def fake(**kw):
+        tried.append((kw["device"].type, kw["mom"], kw.get("sigma1A")))
+        kw["_measured"]["sigma1A"] = 1.5
+        if len(tried) < 4:
+            raise torch.OutOfMemoryError("CUDA out of memory")
+        return "done"
+
+    monkeypatch.setattr(rs, "_run_sense_once", fake)
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    assert rs.run_sense(fn_ksp="k", fn_smaps="s", reg="mslr") == "done"
+    assert tried == [("cuda", "pogm", None), ("cuda", "fpgm", 1.5), ("cuda", "pgm", 1.5),
+                     ("cpu", "pogm", 1.5)]
+
+    tried.clear()
+    with pytest.raises(torch.OutOfMemoryError):
+        rs.run_sense(fn_ksp="k", fn_smaps="s", reg="mslr", device="cuda", mom="fpgm")
+    assert tried == [("cuda", "fpgm", None)]
+
+    tried.clear()
+    monkeypatch.setattr(rs, "_run_sense_once", lambda **kw: tried.append(kw["mom"]) or 1 / 0)
+    with pytest.raises(ZeroDivisionError):  # other errors are not retried
+        rs.run_sense(fn_ksp="k", fn_smaps="s", reg="none")
+    assert tried == [None]
+
+
+def test_recon_h5_has_no_mask_and_the_json_has_the_volume_tr(tmp_path):
+    import json
+
+    import h5py
+
+    from recon import sense as rs
+
+    fn_ksp, fn_smaps = _write_synthetic_dataset(tmp_path, 8, 8, 4, 2, 2, R=2.0)
+    os.makedirs(tmp_path / "recon", exist_ok=True)
+    pre = tmp_path / "recon" / "s_preprocessed.h5"
+    os.link(fn_ksp, pre)
+    with h5py.File(pre, "a") as f, h5py.File(fn_smaps) as g:
+        g.copy("smaps", f)
+        f.attrs["fov"], f.attrs["volume_tr"] = (0.08, 0.08, 0.04), 0.42
+    out = rs.main(str(tmp_path), "s", "none", niters=2, device=DEVICE)
+    with h5py.File(out + ".h5") as f:
+        assert "omega" not in f and "X_recon" in f
+    assert json.load(open(out + ".json"))["volume_tr"] == 0.42

@@ -11,12 +11,9 @@ resamples in one step, on all three axes.
 Voxel convention: centered FFT. Voxel i of an N-voxel axis sits at
 (i - N // 2) * FOV/N, i.e. voxel N // 2 is isocenter, which is where
 utils.ift3c (deGRE) and the EPI gridding plus recon's SENSE put it. For odd N
-that is the FOV-centered grid; for even N it is half a voxel off it. An
-earlier version assumed edge-aligned grids (voxel centers at
-(i + 0.5) FOV/N - FOV/2, scipy.ndimage.zoom(grid_mode=True)'s convention),
-which placed maps up to half an EPI voxel from the EPI's object: 1.2 mm in z
-and 0.3 mm in x and y at the default protocol (review item 263). The crop is
-exact, not whole deGRE voxels (item 258). mode='nearest'
+that is the FOV-centered grid; for even N it is half a voxel off it (an
+edge-aligned convention would put the maps up to half an EPI voxel off:
+review item 263). mode='nearest'
 holds the edge value where the target grid extends past the outermost
 source voxel centers.
 """

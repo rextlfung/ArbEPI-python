@@ -99,6 +99,8 @@ class ArchiveReader:
     """
 
     def __init__(self, filename: str):
+        if not os.path.exists(filename):
+            raise FileNotFoundError(f'ScanArchive not found: {filename}')
         if is_simulated_archive(filename):
             self._archive = _SimulatedArchive(filename)
             return

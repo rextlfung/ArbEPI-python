@@ -5,8 +5,7 @@ derated system objects and the exact same make_readout_grads call --
 EPIcal must stay waveform-identical to ArbEPI (see sequences/EPIcal.py's
 module docstring and test_arbepi_kxoe_matches_epical), and the tests
 recompute ReadoutGrads independently to cross-check the assembled
-sequences. Before this module, the `sys.max_slew = 100 * sys.gamma`
-derate was hand-copied in three places.
+sequences.
 """
 
 import copy

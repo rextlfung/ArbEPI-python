@@ -1,6 +1,6 @@
 """Read a .pge file back into plain Python structures -- the mirror image
 of ge/writeceq.py, used only to validate write_ceq's output field-by-field
-against a MATLAB-written reference .pge (see ge/validate_against_matlab.py).
+against a MATLAB-written reference .pge (the MATLAB comparison script that used it is in git history).
 Not used by the write path itself.
 """
 

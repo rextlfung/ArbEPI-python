@@ -367,3 +367,14 @@ def test_gre_n_echoes_uses_the_first_k_echoes_and_rejects_more_than_acquired(dat
         assert f['degre/img_echoes'].shape[-1] == 2  # QA volume keeps every acquired echo
     with pytest.raises(ValueError, match='gre_n_echoes=3'):
         preprocess(_cfg(dataset, gre_n_echoes=3), SEQ, a=A_FIXED)
+
+
+def test_missing_inputs_are_all_named_before_any_work(tmp_path):
+    cfg = PreprocessConfig(datdir=str(tmp_path))
+    with pytest.raises(FileNotFoundError) as e:
+        preprocess(cfg, 'nope')
+    for name in ('scan_info.mat', 'gre.h5', 'nope_cal.h5', 'nope_epi.h5'):
+        assert name in str(e.value)
+    assert 'nope_noise.h5' not in str(e.value)  # optional
+    with pytest.raises(FileNotFoundError, match='ScanArchive not found'):
+        utils.ArchiveReader(str(tmp_path / 'x.h5'))

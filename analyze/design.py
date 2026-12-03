@@ -16,13 +16,15 @@ task is 0.025 Hz; T_c = 128 s removes below 0.0078 Hz), so the basis models
 what would otherwise inflate the residual, not the task.
 
 Times are in seconds from the start of the first frame kept (after
-`n_discard`). `Params.n_frames_discard` of the sequence itself is already gone
-from a reconstruction; `n_discard` here is for further frames to drop, such as
-instruction frames.
+`n_discard`). Nothing upstream drops the sequence's own warm-up frames
+(`Params.n_frames_discard`): they are in the reconstruction unless
+`recon.sense --frames` or `postprocess --n-discard` left them out, so count
+them in `n_discard` here otherwise.
 """
 
 from __future__ import annotations
 
+import warnings
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -126,6 +128,13 @@ def build_design_matrix(params: ExperimentParams, nt: int) -> tuple[NDArray, lis
     t = frame_times(nt, params.tr)
     cols = [block_response(t, c.onsets, c.durations) for c in params.conditions]
     names = [c.name for c in params.conditions]
+    T = nt * params.tr
+    for c, col in zip(params.conditions, cols):
+        out = [o for o, d in zip(c.onsets, c.durations) if o >= T or o + d <= 0]
+        if out:
+            warnings.warn(f"{c.name}: block onsets {out} s are outside the run "
+                          f"({nt} frames x TR {params.tr:g} s = {T:g} s); is --tr the volume TR?",
+                          stacklevel=2)
     drift = drift_basis(nt, params.tr, params.drift_cutoff_s)
     cols += list(drift.T)
     names += [f"drift{k}" for k in range(drift.shape[1])]

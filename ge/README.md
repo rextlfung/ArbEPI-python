@@ -1,15 +1,47 @@
-# ge/coppe.py — copy .pge sequences to the scanner
+# Getting `.pge` files onto a GE scanner
 
-For **internal University of Michigan fMRI lab use only** — the server
-names below (`epyc`, `goliath`, `sdc@10.0.1.1`) are specific to this lab's
-infrastructure.
+`ge/` converts `.seq` to GE's `.pge` and checks hardware, PNS and acoustic
+limits ([GE export](../README.md#executing-on-ge-scanners)). This page is about
+the last step: running the `.pge` files on the scanner. There are two parts:
+what any site does by hand, and `coppe.py`, which automates it inside the
+University of Michigan fMRI lab.
 
-## What this does
+## Any site: by hand
+
+**Prerequisite:** the **pge2** interpreter (the Pulseq interpreter for GE, a
+research PSD of the [TOPPE](https://github.com/toppeMRI)/[PulCeq](https://github.com/HarmonizedMRI/PulCeq)
+projects) must be installed on the scanner for your software release. It comes
+from those projects, not from this repo; they and your GE research contact are
+where to ask.
+
+1. Copy the `.pge` files (`output/*.pge`, from `main.py --ge`) to a folder the
+   scanner can read.
+2. For each file pick a number `N` (0–9999) that no other sequence uses, and
+   write `pgeN.entry` in the interpreter's entry folder: two lines, a literal `1`
+   and the absolute path of the `.pge`:
+   ```
+   1
+   /srv/nfs/psd/usr/psd/yourname/ArbEPI.pge
+   ```
+   The folder depends on the installation; on the Michigan scanners it is
+   `/srv/nfs/psd/usr/psd/pulseq/v7/`.
+3. On the console, for each sequence:
+   1. Prescribe by copying and pasting a **product sequence**, e.g. a 3-plane
+      localizer (not an existing pge2 series). Select 2D / Gradient echo / GRE.
+   2. Set the PSD Name field to `pge2`.
+   3. In the User CVs menu, enter the number `N` of the sequence.
+
+The scan order and what to do with the data are in
+[Running a scan session](../README.md#running-a-scan-session).
+
+## University of Michigan: `coppe.py`
+
+The rest of this page is for **internal University of Michigan fMRI lab use
+only**: the server names below (`epyc`, `goliath`, `sdc@10.0.1.1`) are specific to
+the lab's infrastructure.
 
 `coppe.py` is a Python port (with upgrades) of the MATLAB lab utility
-[`../toppe/+toppe/+utils/coppe.m`](../../toppe/+toppe/+utils/coppe.m). It
-takes a folder of compiled `.pge` sequences (e.g. `output/*.pge`, written
-by [`main.py --ge`](../README.md#executing-on-ge-scanners)) and:
+`toppe.utils.coppe`. It takes a folder of `.pge` files (e.g. `output/*.pge`) and:
 
 1. Scans the scanner's `pulseq/v7/` directory for entry numbers (`N`,
    0–9999) that aren't already in use by anyone else's sequence.
@@ -253,16 +285,8 @@ mean to overwrite that run.
 
 ## Running the sequence on the scanner console
 
-This is the same manual console workflow as any other pge2 sequence (see
-`TOPPEpsdSourceCode`'s `v7/README.md`, "Running a sequence on the
-scanner"):
-
-1. Prescribe by copying and pasting a **product sequence**, e.g. a 3-plane
-   localizer — do not copy an existing pge2 series. Select
-   2D / Gradient echo / GRE.
-2. Set the PSD Name field to `pge2`.
-3. In the User CVs menu, enter the entry number `coppe.py` printed for the
-   sequence you want to run.
+The console steps of [Any site: by hand](#any-site-by-hand), with the entry
+numbers `coppe.py` printed.
 
 ## Troubleshooting
 

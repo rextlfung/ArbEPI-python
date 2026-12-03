@@ -6383,3 +6383,68 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   Not done: (c) the `_estimate_rho` pass reduction (changes float rounding), (g) shared
   naming helpers, (f) `report.py`, which per the one-off-investigation rule is the
   user's call.
+
+- [x] **270. Onboarding review (2026-12-01): four first-time users (a Siemens
+  sequence developer, an fMRI analyst, a reconstruction researcher, a GE-site
+  student) worked through the documentation and tools.** Fixed on the
+  `onboarding-docs` branch, all reproduced first:
+  - Wrong documentation: `start_here.md`/`glossary.md` said `--ge` refuses PNS
+    over 80% (it warns at 80-100% and fails above 100%, `ge/check.py`);
+    `analyze/` said the warm-up frames are not in a reconstruction (nothing
+    drops them, so onsets were off by `n_frames_discard` frames for a
+    nonzero setting); `recon.rss` was said to write an `.h5` (it does now);
+    `volume_tr` was said to be in the preprocessed file (it is now, so
+    `--hp-weight` works on real data without `--volume-tr`); recon's Lipschitz
+    constant; "51.71 ms/shot" for laminar (measured 51.39).
+  - `preprocess/demo.ipynb` raised at its odd/even figure (it still indexed `a`
+    as the pre-item-260 `(2,)`) and calibrated with the NUFFT while the
+    pipeline used the spline gridding.
+  - A changed `N`/`R`/`ETL` died with `cannot reshape array` inside
+    `mask2epi`; `load_params` now checks it and suggests values. It also takes
+    the user configuration as keyword arguments.
+  - `scan_info.mat` stored the prescribed `volume_tr` when the sequence played a
+    longer one.
+  - Missing archives were reported as `No module named 'GERecon'`; wrong patches,
+    frames or inapplicable options of `recon.sense` failed after minutes of
+    setup or were ignored; onsets outside the run, a missing voxel size and
+    0/1 integer `roi_masks` passed silently or cryptically in `analyze/`.
+  - `analyze.report` needed a sidecar key (`first_frame`) nothing here writes and
+    had a lab path as its default root; `analyze*`/`postprocess*` were not in
+    the installed packages, so `import recon.sense` failed outside the repo.
+
+- [x] **271. Left open by the onboarding review (item 270).** Decided 2026-12-02 by
+  the user and done (item 272), except (j).
+  (a) `finalize_sequence` writes a `.seq` whose `check_timing` failed, and
+  `main.py` exits 0 and would go on to `--ge`: raise instead? (b) `run_sense`'s
+  `mom` default is `fpgm`, the command line's `pogm`; aligning them changes the
+  result of drivers that rely on the default. (c) The recon `.h5` stores `omega`
+  broadcast over kx (Nx times redundant; nothing here reads it). (d)
+  `ge/validate_pns.py` and `ge/validate_against_matlab.py` need MATLAB reference
+  files that no longer exist. (e) `simulate_fmri/ideal.py` and its SNAKE
+  engine (650 lines) are the reason for the pinned GitHub dependency;
+  `session.py` needs only SNAKE's phantom. (f) The gridding functions of
+  `preprocess/` default to `'nufft'`, the config to `'spline'`. (g)
+  `plot_one_tr`'s TE marker is measured from the RF center on an axis that
+  starts at the block start, so it reads 32.3 ms for a 30 ms TE. (h) The pipeline
+  diagram has no notebooks, `analyze.compare`, `report` or `score`.
+  (i) `python -m analyze` has no way to read the TR from the files. (j) `recon/demo.ipynb`'s
+  settings cell and CLI list were edited without re-running it (the GPU was busy);
+  its saved outputs are the earlier ones.
+
+- [x] **272. The decisions on item 271 (2026-12-02, user).**
+  (a) A failed timing check no longer writes the `.seq`: `TimingCheckError` carries
+  the sequence for inspection, `plot_timing_error` draws the first failing block,
+  and `main.py` saves that plot. (b) `run_sense` and the command line share one
+  default: the GPU, then the CPU, each with POGM, then FPGM, then PGM, falling back
+  on running out of memory, reusing a measured sigma1A. (c) The recon `.h5` drops
+  `omega` (a (Nx, Ny, Nz, Nt) bool mask, one byte per element: 420 MB for 516 frames
+  of 136 x 136 x 44, though kx is always fully sampled). (d) `ge/validate_pns.py`
+  and `ge/validate_against_matlab.py` deleted (git history). (e) SNAKE-fMRI removed
+  with the ideal mode (`ideal.py`, `engine.py`, `sampler.py`, `handlers.py`,
+  `export.py`, `tests/test_simulate_fmri.py`); `phantom.py` loads BrainWeb with
+  brainweb-dl itself and resamples with scipy, and a small session of each phantom
+  came out identical in all 62 datasets before and after. (f) The gridding functions
+  default to `'spline'`. (g) The one-TR plot labels TE from the RF center. (h) The
+  pipeline diagram shows `analyze.compare`, `report` and `score`. (i) `preprocess`
+  records `volume_tr`, `recon` copies it into the `.json`, and `analyze`/`compare`
+  use it when `--tr` is not given.

@@ -26,7 +26,9 @@ sensitivity, B0 and R2* maps) and writes <datdir>/recon/sense_<reg>[_b0|_b0r2sta
 """
 
 import argparse
+import inspect
 import os
+import re
 import time
 from dataclasses import dataclass, field
 
@@ -51,6 +53,7 @@ from recon.utils import (
     load_echo_times,
     load_normalized_smaps,
     load_omega,
+    read_fov,
     resolve_device,
     save_result,
 )
@@ -62,7 +65,6 @@ REGULARIZERS = ("none", "mslr", "wavelet-tv")
 class ReconResult:
     X: torch.Tensor  # (Nx,Ny,Nz,Nt,Nscales); Nscales=1 unless reg='mslr'
     X_recon: torch.Tensor  # (Nx,Ny,Nz,Nt)
-    omega: torch.Tensor  # (Nx,Ny,Nz,Nt) bool
     dc_costs: list[float]  # per iteration; CG: relative residual norms
     R: float
     sigma1A: float
@@ -88,7 +90,9 @@ def _build_operator(smaps_chw, omega, grid, frames, device, fn_ksp, fn_b0map, r2
         return build_sense(smaps_chw, omega)
     print(f"  Loading B0 field map from {fn_b0map} (L={L_b0}, nbins={nbins_b0})...")
     with h5py.File(fn_b0map, "r") as f:  # files from before 2026-09-28 say b0map_hz
-        b0_key = "b0_map" if "b0_map" in f else "b0map_hz"
+        b0_key = next((k for k in ("b0_map", "b0map_hz") if k in f), None)
+    if b0_key is None:
+        raise ValueError(f"{fn_b0map} has no 'b0_map' (was estimate_b0=False / --no-b0?)")
     b0_map = torch.from_numpy(load_array(fn_b0map, b0_key).astype(np.float32)).to(device)
     assert tuple(b0_map.shape) == (Nx, Ny, Nz), (
         f"b0_map shape {tuple(b0_map.shape)} doesn't match k-space dims ({Nx},{Ny},{Nz})"
@@ -97,6 +101,7 @@ def _build_operator(smaps_chw, omega, grid, frames, device, fn_ksp, fn_b0map, r2
     if r2star_map is None:
         return build_sense_b0(smaps_chw, omega, b0_map, echo_times_yz, L=L_b0, nbins=nbins_b0)
     print(f"  R2* correction enabled (t_ref_s={t_ref_s * 1000:.3f} ms)...")
+    r2star_map = torch.as_tensor(r2star_map).to(device)
     assert tuple(r2star_map.shape) == (Nx, Ny, Nz), (
         f"r2star_map shape {tuple(r2star_map.shape)} != k-space grid ({Nx},{Ny},{Nz})"
     )
@@ -113,8 +118,8 @@ def _make_highpass(hp_weight, hp_cutoff_hz, volume_tr_s, fn_ksp, Nt, device):
         with h5py.File(fn_ksp, "r") as f:
             if "volume_tr" not in f.attrs:
                 raise ValueError(
-                    f"hp_weight needs the volume TR: pass volume_tr_s ({fn_ksp} has no "
-                    "'volume_tr' attr; it is scan_info.mat's volume_tr)"
+                    f"hp_weight needs the volume TR and {fn_ksp} has no 'volume_tr' attribute: "
+                    "pass --volume-tr (volume_tr_s in Python), scan_info.mat's volume_tr in s"
                 )
             volume_tr_s = float(f.attrs["volume_tr"])
     hp = TemporalHighPass(Nt, volume_tr_s, hp_cutoff_hz, device)
@@ -125,47 +130,23 @@ def _make_highpass(hp_weight, hp_cutoff_hz, volume_tr_s, fn_ksp, Nt, device):
     return hp
 
 
-def run_sense(
-    *,
-    fn_ksp: str,
-    fn_smaps: str,
-    reg: str = "mslr",
-    frames: list[int] | None = None,
-    include_warmup: bool = False,
-    device: torch.device | str | None = None,
-    fn_b0map: str | None = None,
-    r2star_map: torch.Tensor | None = None,
-    t_ref_s: float = 0.0,
-    L_b0: int = 32,
-    nbins_b0: int = 128,
-    niters: int = 200,
-    sigma1A: float | None = None,
-    # mslr
-    patch_sizes: list[tuple[int, int, int]] | None = None,
-    strides: list[tuple[int, int, int]] | None = None,
-    lambda_global: float | None = None,
-    mom: str = "fpgm",
-    conv_tol: float = 1e-5,
-    cycle_spin_seed: int | None = 0,
-    fn_init: str | None = None,
-    dc_chunk: int | None = None,
-    normalize_operator: bool = True,
-    normalize_noise: bool = True,
-    # wavelet-tv
-    lamb_l1: float = 0.005,
-    lamb_tv: float = 0.005,
-    wave: str = "db4",
-    levels: int = 3,
-    # none (CG)
-    cg_tol: float = 1e-6,
-    # temporal regularization
-    lamb_ttv: float = 0.0,
-    hp_weight: float = 0.0,
-    hp_cutoff_hz: float = 0.15,
-    volume_tr_s: float | None = None,
-    joint: bool = False,
-    trace_every: int = 5,
-) -> ReconResult:
+def _check_patches(patch_sizes, strides):
+    """reg='mslr' scales, validated before anything expensive: (patch_sizes, strides)."""
+    if not patch_sizes:
+        raise ValueError("reg='mslr' needs patch_sizes, e.g. [(6, 6, 6)]")
+    strides = list(strides or [])
+    strides += list(patch_sizes)[len(strides):]  # default: no overlap
+    if len(strides) != len(patch_sizes):
+        raise ValueError(f"{len(strides)} strides for {len(patch_sizes)} patch sizes")
+    for p, s in zip(patch_sizes, strides):
+        if len(p) != 3 or len(s) != 3 or min(*p, *s) < 1:
+            raise ValueError(f"patch {p} / stride {s}: expected three positive integers each")
+        if any(si > pi for pi, si in zip(p, s)):
+            raise ValueError(f"stride {s} > patch {p} leaves uncovered voxels")
+    return list(patch_sizes), strides
+
+
+def run_sense(**kwargs) -> ReconResult:
     """Reconstruct the frames of fn_ksp with regularizer `reg`.
 
     frames: absolute frame indices of fn_ksp to reconstruct. None (default): every
@@ -173,7 +154,7 @@ def run_sense(
     in the k-space (the approach to steady state); with include_warmup, every frame.
     The first frame reconstructed is recorded as meta['first_frame'].
 
-    fn_b0map: a preprocess/run_b0map.py output; when given, A models B0
+    fn_b0map: an .h5 with a 'b0_map' (normally fn_ksp itself); when given, A models B0
     phase accrual (SENSE_B0), using fn_ksp's per-sample 'echo_times'. With
     r2star_map (1/s, EPI grid) as well, A also models R2* decay relative to
     t_ref_s, the nominal-TE echo time (SENSE_B0_R2star).
@@ -188,14 +169,17 @@ def run_sense(
     for ReconResult.trace (each evaluation costs one forward operator and one
     regularizer pass; the relative change is recorded every iteration).
 
-    device: default "cuda" if available, else "cpu".
+    device: None (default) runs on the GPU when there is one and, if that runs out of
+    memory, on the CPU (much slower). mom (mslr): "pogm", "fpgm" or "pgm"; None
+    (default) tries them in that order on each device, falling back on running out
+    of memory (each keeps less solver state). Give either to use only that one.
     sigma1A: spectral norm of A; measured by power iteration when None.
 
     Scaling (not undone on the output, which is not quantitative):
     - the k-space is divided by sqrt(noise_var), the post-preprocessing
       thermal-noise variance preprocess() records in fn_ksp; ~1 when
       whitening works, and skipped for files written before it was recorded
-      (or with normalize_noise=False, which recon.utils.validate uses to
+      (or with normalize_noise=False, which recon.studies.validate uses to
       compare against the unnormalized Julia reference).
     - mslr: A is divided by sigma1A (normalize_operator), so A is
       unit-norm like the unitary operator the lambda formula assumes.
@@ -222,6 +206,81 @@ def run_sense(
     image series each). Same result up to float summation order; the chunk size
     only trades copy calls against memory, since A is applied frame by frame either way.
     """
+
+    kw = dict(kwargs)
+    device, mom = kw.pop("device", None), kw.pop("mom", None)
+    if device is not None:
+        devices = [resolve_device(device)]
+    else:
+        devices = [torch.device("cuda")] if torch.cuda.is_available() else []
+        devices.append(torch.device("cpu"))
+    moms = [mom] if (mom is not None or kw.get("reg", "mslr") != "mslr") else ["pogm", "fpgm", "pgm"]
+    measured = {}
+    attempts = [(d, m) for d in devices for m in moms]
+    for n, (dev, m) in enumerate(attempts):
+        if "sigma1A" in measured and kw.get("sigma1A") is None:
+            kw["sigma1A"] = measured["sigma1A"]  # no second power iteration
+        try:
+            return _run_sense_once(device=dev, mom=m, _measured=measured, **kw)
+        except Exception as e:
+            if not _out_of_memory(e) or n == len(attempts) - 1:
+                raise
+            if dev.type == "cuda":
+                torch.cuda.empty_cache()
+            nxt = attempts[n + 1]
+            print(f"  out of memory on {dev.type}" + (f" with mom={m}" if m else "")
+                  + f": retrying on {nxt[0].type}" + (f" with mom={nxt[1]}" if nxt[1] else ""))
+    raise AssertionError("unreachable")
+
+
+def _out_of_memory(e: BaseException) -> bool:
+    """Whether e is torch (GPU or CPU) or numpy running out of memory."""
+    return isinstance(e, (torch.OutOfMemoryError, MemoryError)) or (
+        isinstance(e, RuntimeError) and "allocate" in str(e))
+
+
+def _run_sense_once(
+    *,
+    fn_ksp: str,
+    fn_smaps: str,
+    reg: str = "mslr",
+    frames: list[int] | None = None,
+    include_warmup: bool = False,
+    device: torch.device | str | None = None,
+    fn_b0map: str | None = None,
+    r2star_map: torch.Tensor | None = None,
+    t_ref_s: float = 0.0,
+    L_b0: int = 32,
+    nbins_b0: int = 128,
+    niters: int = 200,
+    sigma1A: float | None = None,
+    _measured: dict | None = None,
+    # mslr (patch_sizes required; strides default to them)
+    patch_sizes: list[tuple[int, int, int]] | None = None,
+    strides: list[tuple[int, int, int]] | None = None,
+    lambda_global: float | None = None,
+    mom: str | None = None,
+    conv_tol: float = 1e-5,
+    cycle_spin_seed: int | None = 0,
+    fn_init: str | None = None,
+    dc_chunk: int | None = None,
+    normalize_operator: bool = True,
+    normalize_noise: bool = True,
+    # wavelet-tv
+    lamb_l1: float = 0.005,
+    lamb_tv: float = 0.005,
+    wave: str = "db4",
+    levels: int = 3,
+    # none (CG)
+    cg_tol: float = 1e-6,
+    # temporal regularization
+    lamb_ttv: float = 0.0,
+    hp_weight: float = 0.0,
+    hp_cutoff_hz: float = 0.15,
+    volume_tr_s: float | None = None,
+    joint: bool = False,
+    trace_every: int = 5,
+) -> ReconResult:
     if reg not in REGULARIZERS:
         raise ValueError(f"reg={reg!r}, expected one of {REGULARIZERS}")
     if dc_chunk is not None and reg != "mslr":
@@ -231,6 +290,8 @@ def run_sense(
     if r2star_map is not None and fn_b0map is None:
         raise ValueError("r2star_map requires fn_b0map (R2* is modeled on top of B0)")
     device = resolve_device(device)
+    if reg == "mslr":
+        patch_sizes, strides = _check_patches(patch_sizes, strides)
 
     print("Loading sensitivity maps...")
     smaps, smaps_chw = load_normalized_smaps(fn_smaps, device)
@@ -253,6 +314,8 @@ def run_sense(
         frames = list(range(first, ksp_shape[-1]))
     frames = list(frames)
     Nt = len(frames)
+    if Nt == 0 or not all(0 <= t < ksp_shape[-1] for t in frames):
+        raise ValueError(f"frames {frames} not within the {ksp_shape[-1]} frames of {fn_ksp}")
 
     omega = load_omega(fn_ksp, Nx, Ny, Nz, ksp_shape[-1], device)[..., frames]
     R = (Nx * Ny * Nz) / omega[:, :, :, 0].sum().item()
@@ -271,6 +334,8 @@ def run_sense(
         x0 = torch.randn(Nx, Ny, Nz, dtype=torch.complex64, device=device)
         sigma1A = estimate_spectral_norm(A, x0)
         print(f"    sigma1A = {sigma1A:.6f}")
+        if _measured is not None:  # kept for a retry after running out of memory
+            _measured["sigma1A"] = sigma1A
         del x0
 
     print("Loading k-space (gathered per frame, never materializing the dense array)...")
@@ -306,7 +371,8 @@ def run_sense(
         free_gb, total_gb = (x / 1e9 for x in torch.cuda.mem_get_info())
         print(f"  VRAM free after loading gathered k-space: {free_gb:.2f} / {total_gb:.2f} GB")
 
-    common = dict(omega=omega, R=R, sigma1A=float("nan") if sigma1A is None else sigma1A)
+    del omega  # A holds the sampling pattern
+    common = dict(R=R, sigma1A=float("nan") if sigma1A is None else sigma1A)
     frame_meta = dict(first_frame=frames[0], n_frames_discard=n_warmup)
     temporal = dict(hp_weight=hp_weight, hp_cutoff_hz=hp_cutoff_hz if hp else None,
                     volume_tr_s=volume_tr_s if hp else None, hp_keep=hp.keep if hp else None)
@@ -492,7 +558,7 @@ def _solve_mslr(
 
         def adjoint_data():
             return dc.adjoint_data(
-                torch.empty(shape, dtype=torch.complex64, device=common["omega"].device)
+                torch.empty(shape, dtype=torch.complex64, device=blocks[0].smaps.device)
             )
 
     print("Initializing X0...")
@@ -660,6 +726,14 @@ def _solve_wavelet_tv_joint(
     )
 
 
+
+# help(run_sense) shows the options, not **kwargs
+run_sense.__signature__ = inspect.signature(_run_sense_once).replace(
+    parameters=[p for p in inspect.signature(_run_sense_once).parameters.values()
+                if p.name != "_measured"],
+    return_annotation=ReconResult,
+)
+
 # ---------------------------------------------------------------- command line
 
 
@@ -676,8 +750,8 @@ def main(
 ) -> str:
     """Reconstruct <datdir>/recon/<seqname>_preprocessed.h5 and save the
     result to <datdir>/recon/sense_<reg>[_b0|_b0r2star][_<tag>]/ (tag keeps
-    differently configured runs apart). kwargs go to run_sense. For reg='mslr', a GPU out-of-memory
-    error falls back from POGM to FPGM to PGM (less solver state each time).
+    differently configured runs apart). kwargs go to run_sense, which falls back to less
+    memory-hungry settings when one runs out of memory (see its docstring).
     Returns the output path without extension."""
     recon_dir = os.path.join(datdir, "recon")
     fn_pre = os.path.join(recon_dir, f"{seqname}_preprocessed.h5")
@@ -688,8 +762,9 @@ def main(
         fn_b0map = fn_pre
     device = resolve_device(kwargs.get("device"))
 
+    fov = read_fov(fn_pre)
     with h5py.File(fn_pre, "r") as f:
-        fov = tuple(f.attrs["fov"])
+        volume_tr = f.attrs.get("volume_tr")
         if R2star:
             r2_key = "r2star_map" if "r2star_map" in f else "r2star"  # older files: r2star
             if r2_key not in f:
@@ -699,26 +774,7 @@ def main(
             print(f"R2* map from preprocessing (TE_nominal={t_ref_s * 1000:.3f} ms)")
             kwargs.update(r2star_map=torch.from_numpy(r2).to(device), t_ref_s=t_ref_s)
 
-    moms = ["pogm", "fpgm", "pgm"]
-    moms = moms[moms.index(kwargs.pop("mom", "pogm")) :] if reg == "mslr" else [None]
-    for mom in moms:
-        try:
-            result = run_sense(
-                fn_ksp=fn_pre,
-                fn_smaps=fn_pre,
-                reg=reg,
-                fn_b0map=fn_b0map,
-                **({"mom": mom} if mom else {}),
-                **kwargs,
-            )
-            break
-        except torch.cuda.OutOfMemoryError:
-            torch.cuda.empty_cache()
-            if mom in (None, "pgm"):
-                raise
-            print(
-                f"  mom={mom} ran out of GPU memory -- falling back to the next momentum method..."
-            )
+    result = run_sense(fn_ksp=fn_pre, fn_smaps=fn_pre, reg=reg, fn_b0map=fn_b0map, **kwargs)
 
     suffix = "_b0r2star" if R2star else ("_b0" if B0 else "")
     out_dir = os.path.join(recon_dir, f"sense_{reg}{suffix}" + (f"_{tag}" if tag else ""))
@@ -735,6 +791,7 @@ def main(
         b0_corrected=B0,
         r2star_corrected=R2star,
         L_b0=kwargs.get("L_b0", 32) if B0 else None,
+        **({} if volume_tr is None else {"volume_tr": float(volume_tr)}),
     )
     return fn_out
 
@@ -742,6 +799,8 @@ def main(
 def _parse_frames(text: str) -> list[int]:
     """'0,2,5' or '0-9' or '0-4,10' -> list of frame indices."""
     frames = []
+    if not re.fullmatch(r"\d+(-\d+)?(,\d+(-\d+)?)*", text):
+        raise ValueError(f"frames {text!r}: expected e.g. 0,2,5 or 0-9")
     for part in text.split(","):
         lo, _, hi = part.partition("-")
         frames += list(range(int(lo), int(hi) + 1)) if hi else [int(lo)]
@@ -760,7 +819,11 @@ def _parse_patches(patches, strides, shape):
     A patch without a matching --stride gets stride = patch (no overlap)."""
 
     def parse(v):
-        return tuple(shape) if v == ["full"] else tuple(int(n) for n in v)
+        if v == ["full"]:
+            return tuple(shape)
+        if len(v) != 3 or not all(n.isdigit() for n in v):
+            raise ValueError(f"{' '.join(v)!r}: expected three integers or 'full'")
+        return tuple(int(n) for n in v)
 
     patch_sizes = [parse(p) for p in patches]
     strides = [parse(s) for s in (strides or [])]
@@ -793,7 +856,8 @@ def _cli() -> None:
                    help="frame indices, e.g. 0,1,2 or 0-9 (default: all but the warm-up frames)")
     p.add_argument("--include-warmup", action="store_true",
                    help="also reconstruct the n_frames_discard warm-up frames (default: skip them)")
-    p.add_argument("--device", default=None, help="default: cuda if available, else cpu")
+    p.add_argument("--device", default=None,
+                   help="default: cuda if available, and cpu if that runs out of memory")
     lr = p.add_argument_group("mslr")
     lr.add_argument(
         "--patch",
@@ -818,7 +882,8 @@ def _cli() -> None:
         default=True,
         help="shift every local patch grid by one random shift each iteration",
     )
-    lr.add_argument("--cycle-spin-seed", type=int, default=0)
+    lr.add_argument("--cycle-spin-seed", type=int, default=0,
+                    help="seed of the shifts; give a new one when continuing with --init")
     lr.add_argument(
         "--init",
         default=None,
@@ -833,13 +898,15 @@ def _cli() -> None:
         help="keep k-space in host memory and compute the data-consistency cost and gradient "
         "this many frames at a time (saves ~3 k-space series of GPU memory)",
     )
-    lr.add_argument("--mom", choices=["pogm", "fpgm", "pgm"], default="pogm")
+    lr.add_argument("--mom", choices=["pogm", "fpgm", "pgm"], default=None,
+                    help="gradient method, from fastest converging to least memory (default: "
+                    "pogm, then fpgm, then pgm if one runs out of memory)")
     lr.add_argument("--conv-tol", type=float, default=1e-5, help="<= 0 disables early stopping")
     wt = p.add_argument_group("wavelet-tv")
-    wt.add_argument("--lamb-l1", type=float, default=0.005)
-    wt.add_argument("--lamb-tv", type=float, default=0.005)
-    wt.add_argument("--wave", default="db4")
-    wt.add_argument("--levels", type=int, default=3)
+    wt.add_argument("--lamb-l1", type=float, default=0.005, help="wavelet l1 weight")
+    wt.add_argument("--lamb-tv", type=float, default=0.005, help="spatial TV weight")
+    wt.add_argument("--wave", default="db4", help="wavelet (PyWavelets name)")
+    wt.add_argument("--levels", type=int, default=3, help="wavelet levels")
     wt.add_argument("--lamb-ttv", type=float, default=0.0, help="temporal TV weight (joint)")
     wt.add_argument("--joint", action="store_true", help="joint solver without a temporal term")
     tp = p.add_argument_group("temporal (any reg)")
@@ -856,13 +923,24 @@ def _cli() -> None:
     a = p.parse_args()
     if a.R2star and not (a.B0 or a.b0map):
         p.error("--R2star requires --B0")
+    for group, group_reg in ((lr, "mslr"), (wt, "wavelet-tv")):
+        for action in group._group_actions:
+            if a.reg != group_reg and getattr(a, action.dest) != action.default:
+                p.error(f"{action.option_strings[0]} only applies to --reg {group_reg}")
+    fn_pre = os.path.join(a.datdir, "recon", f"{a.seqname}_preprocessed.h5")
+    if not os.path.exists(fn_pre):
+        p.error(f"{fn_pre} not found (preprocess writes it; see recon/README.md's Inputs)")
+    try:
+        frames = _parse_frames(a.frames) if a.frames else None
+    except ValueError as e:
+        p.error(str(e))
 
     kwargs = dict(
         device=a.device,
         L_b0=a.L_b0,
         nbins_b0=a.nbins_b0,
         niters=a.niter or {"none": 150, "mslr": 200, "wavelet-tv": 100}[a.reg],
-        frames=_parse_frames(a.frames) if a.frames else None,
+        frames=frames,
         include_warmup=a.include_warmup,
         sigma1A=a.sigma1A,
         hp_weight=a.hp_weight,
@@ -870,15 +948,14 @@ def _cli() -> None:
         volume_tr_s=a.volume_tr,
         trace_every=a.trace_every,
     )
-    if a.dc_chunk is not None and a.reg != "mslr":
-        p.error("--dc-chunk is only implemented for --reg mslr")
     if a.reg == "mslr":
-        with h5py.File(os.path.join(a.datdir, "recon", f"{a.seqname}_preprocessed.h5"), "r") as f:
+        with h5py.File(fn_pre, "r") as f:
             shape = f["ksp_epi_zf"].shape[:3]
-        patches, strides = (
-            (a.patch, a.stride) if a.patch else ([["6", "6", "6"]], a.stride)
-        )
-        patch_sizes, strides = _parse_patches(patches, strides, shape)
+        try:
+            patch_sizes, strides = _check_patches(
+                *_parse_patches(a.patch or [["6", "6", "6"]], a.stride, shape))
+        except ValueError as e:
+            p.error(str(e))
         kwargs.update(
             patch_sizes=patch_sizes,
             strides=strides,
