@@ -1191,8 +1191,8 @@ on by default with non-overlapping patches since 2026-12-01, user decision,
 iteration, as in BART's `randshift` and Saucedo et al. (IEEE TMI, locally low
 rank with random patch shifts), not several averaged. The convergence proof
 (Kamilov et al., IEEE SPL 2014) needs a step shrinking as 1/sqrt(iteration); ours
-is constant. Each prox rolls every local scale by a random shift
-in `[0, stride)` per axis, thresholds a non-overlapping grid and rolls back
+is constant. Each prox moves every local scale's grid by a random shift
+in `[0, stride)` per axis, thresholds a non-overlapping grid and moves back
 (`shifted_patchSVST`), instead of averaging overlapping patches. Motivation,
 measured on 20261006tap run A, all 660 frames, B0, one local scale, PGM, 3
 iterations (a 48 GB card with another user's 3 GB on it): the solver state,
@@ -1204,8 +1204,23 @@ iteration in 57 min, stride 5 took 1377 s/iteration (27.8 GB) and a
 non-overlapping grid is projected at about 6 min. The penalty changes every
 call, so it is not one objective: `last_cost` and the cost trace are of the
 call's own grid, early stopping and POGM's restart are not guaranteed meaningful (PGM
-with `--conv-tol 0` is the conservative choice), and the periodic roll lets patches wrap across the
-FOV edge. Not checked: that it matches true overlap in image quality. `--init`
+with `--conv-tol 0` is the conservative choice). Not checked: that it matches true overlap in
+image quality.
+
+**Mirrored patch-grid edges (2026-12-03, user decision, for 10^3 patches on the
+216 x 216 x 48 20261117vis run).** Before, a patch size that did not divide an axis
+got a last window shifted back to end on the edge, overlapping its neighbor and
+averaged with it, and cycle spinning rolled the volume periodically, so edge patches
+held the opposite side of the FOV (in z, where a slab-selective excitation fills the
+FOV, the top and bottom slices of the brain). Now `shifted_patchSVST` mirror-pads
+(`mirror_pad`, numpy's `'symmetric'`: `_mirror_pads` puts `shift` voxels in front and
+as many at the back as the last window needs), thresholds an exact tiling and crops;
+`cost`, `noise_floors` and `unshrink._ScaleBasis` use the same grid (the basis is the
+crop of the padded synthesis; its adjoint embeds in zeros). A divisible, unshifted
+grid is unchanged. Mirrored voxels count in the nuclear norm, so `cost(prox(X))`
+differs slightly from `last_cost` where padding was needed. Zero padding was the
+alternative (an exact prox of the smaller edge patch at the same lambda, relatively
+stronger at the edge); mirroring keeps every patch's statistics like an interior one. `--init`
 (`run_sense(fn_init=)`) starts `--reg mslr` from an earlier recon's `X` to run more
 iterations; for PGM that is exactly the longer run (`test_run_sense_init_continues_a_pgm_run_exactly`).
 

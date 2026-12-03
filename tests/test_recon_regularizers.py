@@ -199,22 +199,86 @@ def test_reg_weights_clip_oversized_patch_to_image():
     assert reg.lambdas == clipped
 
 
-def test_shifted_patchsvst_zero_shift_is_patchsvst_and_shift_is_a_rolled_grid():
+def _manual_mirror_svst(img, beta, patch, shift):
+    """The definition: numpy.pad 'symmetric' to an exact tiling, SVST of every
+    non-overlapping patch, crop."""
+    import numpy as np
+
+    from recon.regularizers import SVST
+
+    a = img.cpu().numpy()
+    pads = []
+    for n, p, s in zip(a.shape[:3], patch, shift):
+        if p >= n:
+            pads.append((0, 0))
+            continue
+        L = n + s
+        pads.append((s, -(-L // p) * p - L))
+    P = np.pad(a, pads + [(0, 0)], mode="symmetric")
+    out = np.zeros_like(P)
+    ps = [min(p, n) for p, n in zip(patch, a.shape[:3])]
+    reg = 0.0
+    for x in range(0, P.shape[0], ps[0]):
+        for y in range(0, P.shape[1], ps[1]):
+            for z in range(0, P.shape[2], ps[2]):
+                blk = torch.from_numpy(P[x:x + ps[0], y:y + ps[1], z:z + ps[2]].copy())
+                r, c = SVST(blk.reshape(-1, a.shape[3])[None].to(DEVICE), beta)
+                out[x:x + ps[0], y:y + ps[1], z:z + ps[2]] = r[0].reshape(blk.shape).cpu().numpy()
+                reg += float(c.sum())
+    (fx, _), (fy, _), (fz, _) = pads
+    nx, ny, nz = a.shape[:3]
+    return torch.from_numpy(out[fx:fx + nx, fy:fy + ny, fz:fz + nz].copy()).to(DEVICE), reg
+
+
+def test_mirror_pad_matches_numpy_symmetric():
+    import numpy as np
+
+    from recon.regularizers import mirror_pad
+
+    img = _random_img(7, 5, 4, 3)
+    got = mirror_pad(img, (3, 0, 4), (2, 5, 1)).cpu().numpy()
+    want = np.pad(img.cpu().numpy(), [(3, 2), (0, 5), (4, 1), (0, 0)], mode="symmetric")
+    assert np.array_equal(got, want)
+
+
+@pytest.mark.parametrize("shift", [(0, 0, 0), (1, 3, 2)])
+def test_patchsvst_mirrors_indivisible_and_shifted_grids(shift):
+    """10^3-like case: a patch size dividing no axis. Every patch is full size and
+    none overlaps: the volume is mirrored past its edges, not covered by a last
+    overlapping window (the behavior before) or wrapped around (the old roll)."""
     from recon.regularizers import shifted_patchSVST
 
-    img = _random_img(12, 10, 8, 6)
-    args = (0.5, (4, 4, 4), (4, 4, 4))
-    base, base_reg = patchSVST(img, *args)
-    out0, reg0 = shifted_patchSVST(img, *args, (0, 0, 0))
-    assert torch.equal(out0, base) and reg0 == base_reg
+    img = _random_img(11, 10, 7, 6)
+    out, reg = shifted_patchSVST(img, 0.5, (4, 4, 4), (4, 4, 4), shift)
+    want, want_reg = _manual_mirror_svst(img, 0.5, (4, 4, 4), shift)
+    assert torch.allclose(out, want, atol=1e-5)
+    assert float(reg) == pytest.approx(want_reg, rel=1e-5)
+    if shift == (0, 0, 0):
+        base, base_reg = patchSVST(img, 0.5, (4, 4, 4), (4, 4, 4))
+        assert torch.equal(out, base) and base_reg == reg
+    # zero threshold: the identity, mirrored voxels discarded
+    assert torch.allclose(shifted_patchSVST(img, 0.0, (4, 4, 4), (4, 4, 4), shift)[0], img, atol=1e-5)
 
-    s = (1, 3, 2)
-    out, reg = shifted_patchSVST(img, *args, s)
-    rolled = torch.roll(img, tuple(-v for v in s), dims=(0, 1, 2))
-    want, want_reg = patchSVST(rolled, *args)
-    assert torch.equal(out, torch.roll(want, s, dims=(0, 1, 2)))
-    assert reg == want_reg
-    assert not torch.allclose(out, base)  # a different grid thresholds differently
+
+def test_shifted_grid_does_not_wrap_the_far_edge_into_the_near_one():
+    from recon.regularizers import shifted_patchSVST
+
+    img = _random_img(12, 12, 8, 6)
+    args = (0.5, (4, 4, 4), (4, 4, 4), (0, 0, 2))
+    out, _ = shifted_patchSVST(img, *args)
+    img2 = img.clone()
+    img2[:, :, -1] *= 10  # change the far z edge only
+    out2, _ = shifted_patchSVST(img2, *args)
+    assert torch.equal(out[:, :, :2], out2[:, :, :2])  # near-edge patches (z 0-1) untouched
+
+
+def test_divisible_unshifted_grid_is_unchanged_by_mirroring():
+    """No padding needed: exactly the plain non-overlapping patch SVST."""
+    img = _random_img(12, 8, 8, 5)
+    out, _ = patchSVST(img, 0.3, (4, 4, 4), (4, 4, 4))
+    P = img2patches(img, (4, 4, 4), (4, 4, 4))
+    want = patches2img(SVST(P, 0.3)[0], (4, 4, 4), (4, 4, 4), (12, 8, 8))
+    assert torch.allclose(out, want, atol=1e-5)
 
 
 def test_cycle_spinning_shifts_are_seeded_bounded_and_skip_whole_axes():

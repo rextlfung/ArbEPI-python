@@ -441,14 +441,22 @@ $$g(X_1,\dots,X_K) = \sum_k \lambda_k \sum_{\text{patches } b} \|P_b(X_k)\|_*$$
   global + local decomposition.
 - `--stride` controls patch overlap (defaults to the patch size, i.e. no
   overlap).
+- **Edges are mirrored.** Where the patch grid does not fit an axis exactly (a
+  patch size that does not divide it, or a grid shifted by cycle spinning), the
+  volume is extended past its edges by mirroring (the edge voxel repeated, as
+  `numpy.pad`'s `'symmetric'`) up to the end of the last window, thresholded on
+  that exact tiling and cropped back. Every patch is full size, none overlaps
+  another, and a patch at one edge holds that edge's own voxels mirrored, never
+  the opposite side of the field of view. The mirrored voxels count in the
+  nuclear norm, so the cost of a prox output differs slightly from the prox's own
+  record where padding was needed, and unshrink can keep a few more components in
+  an edge patch than the threshold did.
 - **Cycle spinning** is on by default (`--no-cycle-spin` keeps the grid fixed;
   `--cycle-spin-seed` sets the shifts). It moves every local scale's patch grid
   by one random shift in `[0, stride)` along each axis at every iteration
   (cycle spinning), so non-overlapping patches (the default stride, `1/p^3`
   of the SVDs of stride 1, about `1/8` of stride `p/2` per axis) stand in for
-  overlapping ones without a fixed block boundary. The shifted volume is rolled
-  periodically, so patches at one edge wrap to the opposite edge (harmless while
-  the object stays away from the field of view's edge). The penalty is a
+  overlapping ones without a fixed block boundary. The penalty is a
   different one every iteration, so the cost trace is noisy and `--conv-tol`
   and POGM's restart rule, which assume one fixed objective, are not guaranteed to
   be meaningful; `--mom pgm --conv-tol 0` is the conservative choice. One shift per
