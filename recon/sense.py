@@ -158,6 +158,11 @@ def _check_patches(patch_sizes, strides):
 def run_sense(**kwargs) -> ReconResult:
     """Reconstruct the frames of fn_ksp with regularizer `reg`.
 
+    frames: absolute frame indices of fn_ksp to reconstruct. None (default): every
+    frame from n_frames_discard on, the warm-up frames preprocess() records but keeps
+    in the k-space (the approach to steady state); with include_warmup, every frame.
+    The first frame reconstructed is recorded as meta['first_frame'].
+
     fn_b0map: an .h5 with a 'b0_map' (normally fn_ksp itself); when given, A models B0
     phase accrual (SENSE_B0), using fn_ksp's per-sample 'echo_times'. With
     r2star_map (1/s, EPI grid) as well, A also models R2* decay relative to
@@ -250,6 +255,7 @@ def _run_sense_once(
     fn_smaps: str,
     reg: str = "mslr",
     frames: list[int] | None = None,
+    include_warmup: bool = False,
     device: torch.device | str | None = None,
     fn_b0map: str | None = None,
     r2star_map: torch.Tensor | None = None,
@@ -304,10 +310,19 @@ def _run_sense_once(
 
     with h5py.File(fn_ksp, "r") as f:
         ksp_shape = f["ksp_epi_zf"].shape  # cheap metadata peek, no data read
+        n_warmup = int(f.attrs.get("n_frames_discard", 0))
     assert ksp_shape == (Nx, Ny, Nz, Nvc, ksp_shape[-1]), (
         f"smaps shape {tuple(smaps.shape)} doesn't match k-space dims {ksp_shape[:4]}"
     )
-    frames = list(range(ksp_shape[-1])) if frames is None else list(frames)
+    if frames is None:
+        first = 0 if include_warmup else n_warmup
+        if first >= ksp_shape[-1]:
+            raise ValueError(f"{fn_ksp}: all {ksp_shape[-1]} frames are warm-up frames")
+        if first:
+            print(f"Skipping the {first} warm-up frame(s) (n_frames_discard); "
+                  "include_warmup=True / --include-warmup keeps them")
+        frames = list(range(first, ksp_shape[-1]))
+    frames = list(frames)
     Nt = len(frames)
     if Nt == 0 or not all(0 <= t < ksp_shape[-1] for t in frames):
         raise ValueError(f"frames {frames} not within the {ksp_shape[-1]} frames of {fn_ksp}")
@@ -368,21 +383,34 @@ def _run_sense_once(
 
     del omega  # A holds the sampling pattern
     common = dict(R=R, sigma1A=float("nan") if sigma1A is None else sigma1A)
+    frame_meta = dict(first_frame=frames[0], n_frames_discard=n_warmup)
     temporal = dict(hp_weight=hp_weight, hp_cutoff_hz=hp_cutoff_hz if hp else None,
                     volume_tr_s=volume_tr_s if hp else None, hp_keep=hp.keep if hp else None)
     if reg == "none":
-        return _solve_cg(A, ksp, (Nx, Ny, Nz, Nt), niters, cg_tol, common, hp, hp_weight, sigma1A,
-                         temporal)
-    if reg == "wavelet-tv":
-        if joint or lamb_ttv > 0 or hp is not None:
-            return _solve_wavelet_tv_joint(
-                A, ksp, (Nx, Ny, Nz, Nt), sigma1A, lamb_l1, lamb_tv, lamb_ttv, wave, levels,
-                niters, hp, hp_weight, common, temporal, trace_every,
-            )
-        return _solve_wavelet_tv(
+        result = _solve_cg(A, ksp, (Nx, Ny, Nz, Nt), niters, cg_tol, common, hp, hp_weight,
+                           sigma1A, temporal)
+    elif reg == "wavelet-tv" and (joint or lamb_ttv > 0 or hp is not None):
+        result = _solve_wavelet_tv_joint(
+            A, ksp, (Nx, Ny, Nz, Nt), sigma1A, lamb_l1, lamb_tv, lamb_ttv, wave, levels,
+            niters, hp, hp_weight, common, temporal, trace_every,
+        )
+    elif reg == "wavelet-tv":
+        result = _solve_wavelet_tv(
             A, ksp, (Nx, Ny, Nz, Nt), sigma1A, lamb_l1, lamb_tv, wave, levels, niters, common,
             trace_every,
         )
+    else:
+        result = _run_mslr(A, ksp, (Nx, Ny, Nz, Nt), sigma1A, patch_sizes, strides,
+                           lambda_global, mom, niters, conv_tol, normalize_operator, common, hp,
+                           hp_weight, temporal, cycle_spin_seed, fn_init, dc_chunk, device)
+    result.meta.update(frame_meta)
+    return result
+
+
+def _run_mslr(A, ksp, shape, sigma1A, patch_sizes, strides, lambda_global, mom, niters,
+              conv_tol, normalize_operator, common, hp, hp_weight, temporal, cycle_spin_seed,
+              fn_init, dc_chunk, device) -> ReconResult:
+    Nx, Ny, Nz, Nt = shape
     init_X = None
     if fn_init is not None:
         with h5py.File(fn_init, "r") as f:
@@ -843,7 +871,10 @@ def _cli() -> None:
         default=None,
         help="iterations (default: none 150, mslr 200, wavelet-tv 100)",
     )
-    p.add_argument("--frames", default=None, help="frame indices, e.g. 0,1,2 or 0-9 (default: all)")
+    p.add_argument("--frames", default=None,
+                   help="frame indices, e.g. 0,1,2 or 0-9 (default: all but the warm-up frames)")
+    p.add_argument("--include-warmup", action="store_true",
+                   help="also reconstruct the n_frames_discard warm-up frames (default: skip them)")
     p.add_argument("--device", default=None,
                    help="default: cuda if available, and cpu if that runs out of memory")
     lr = p.add_argument_group("mslr")
@@ -931,6 +962,7 @@ def _cli() -> None:
         nbins_b0=a.nbins_b0,
         niters=a.niter or {"none": 150, "mslr": 200, "wavelet-tv": 100}[a.reg],
         frames=frames,
+        include_warmup=a.include_warmup,
         sigma1A=a.sigma1A,
         hp_weight=a.hp_weight,
         hp_cutoff_hz=a.hp_cutoff,
