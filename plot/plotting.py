@@ -233,13 +233,28 @@ def nominal_te_value(per_echo_values, ETL: int):
     min_te definition of the nominal TE echo. Exact index ETL//2 for odd
     ETL; average of ETL//2-1 and ETL//2 for even ETL (the shipped default,
     ETL=54). Shared by plot_one_tr below and
-    plot/compare_readout_pns.py's te_realized, which used to embody two
-    different, individually half-wrong (correct only for one parity)
-    conventions for this same quantity -- see docs/review-findings.md
-    items 127/149."""
+    plot/compare_readout_pns.py's te_realized (docs/review-findings.md items 127/149)."""
     if ETL % 2 == 0:
         return 0.5 * (per_echo_values[ETL // 2 - 1] + per_echo_values[ETL // 2])
     return per_echo_values[ETL // 2]
+
+
+def plot_timing_error(seq: pp.Sequence, report, margin_s: float = 1e-3):
+    """pypulseq's stacked plot around the first block that failed seq.check_timing()
+    (`report`, as lib.seq_io.TimingCheckError carries it), `margin_s` either side,
+    with block boundaries drawn. Returns the figure."""
+    first = min(report, key=lambda e: e.block).block
+    durations = [seq.block_durations[b] for b in sorted(seq.block_durations)]
+    t0 = float(sum(d for b, d in zip(sorted(seq.block_durations), durations) if b < first))
+    t1 = t0 + float(seq.block_durations[first])
+    splot = seq.plot(time_range=(max(0.0, t0 - margin_s), t1 + margin_s), stacked=True,
+                     show_blocks=True, plot_now=False, time_disp='ms')
+    fig = splot.fig1
+    fig.set_size_inches(20, 10)
+    for ax in fig.axes:
+        ax.axvspan(t0 * 1e3, t1 * 1e3, color='r', alpha=0.15)
+    fig.suptitle(f'first timing error (shaded): block {first}, {t0 * 1e3:.3f}-{t1 * 1e3:.3f} ms')
+    return fig
 
 
 def plot_one_tr(seq: pp.Sequence, params: Params, shot_index: int = 0) -> matplotlib.figure.Figure:
@@ -255,7 +270,9 @@ def plot_one_tr(seq: pp.Sequence, params: Params, shot_index: int = 0) -> matplo
     overlapping. Taller figure + tight_layout() fixes it without touching
     pypulseq's own plotting code.
 
-    Marks TE with a vertical dashed line across every row, at the ADC
+    Marks TE with a vertical dashed line across every row, labeled with its
+    value counted from the RF center (dotted line; the time axis starts at the
+    start of the sequence, not at the excitation), at the ADC
     sample time of the continuous nominal-TE echo index ETL/2 - 0.5 --
     lib/calc_te_tr_delays.py's own min_te definition (see
     `nominal_te_value` above; parity-aware, not a single fixed echo index).
@@ -272,10 +289,15 @@ def plot_one_tr(seq: pp.Sequence, params: Params, shot_index: int = 0) -> matplo
     n_fid = len(t_adc) // params.ETL
     echo_centers = t_adc[n_fid // 2 :: n_fid]
     t_te_ms = nominal_te_value(echo_centers, params.ETL) * 1e3
+    # The axis is time in the sequence; TE is counted from the excitation's center.
+    t_exc = [t for t in seq.rf_times(time_range=[t0, t0 + params.TR])[0] if t < t_te_ms / 1e3]
+    label = 'TE' if not t_exc else f'TE = {t_te_ms - t_exc[-1] * 1e3:.2f} ms after the RF center'
     for ax in splot.ax1:
         ax.axvline(t_te_ms, color='k', linestyle='--', linewidth=1, zorder=10)
+        for t in t_exc[-1:]:
+            ax.axvline(t * 1e3, color='0.5', linestyle=':', linewidth=1, zorder=10)
     splot.ax1[0].text(
-        t_te_ms, 1.02, 'TE', transform=splot.ax1[0].get_xaxis_transform(),
+        t_te_ms, 1.02, label, transform=splot.ax1[0].get_xaxis_transform(),
         ha='center', va='bottom', fontsize=8,
     )
 
@@ -304,7 +326,7 @@ def plot_pns_one_tr(seq: pp.Sequence, params: Params, shot_index: int = 0) -> ma
     gradients are sampled from t=0 through the window's end and only the
     requested [shot_index*TR, (shot_index+1)*TR) slice of the resulting
     PNS waveform is plotted -- windowing the *sample_gradients_tesla_per_m*
-    call itself (as an earlier version of this function did) would silently
+    call itself would silently
     drop the prior shot's trailing slew activity and under-report PNS near
     the window's start (docs/review-findings.md item 121)."""
     t0 = shot_index * params.TR

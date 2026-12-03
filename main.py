@@ -12,6 +12,7 @@ docstring) takes effect -- so generate_degre runs last.
 import argparse
 import os
 
+from lib.seq_io import TimingCheckError
 from params import load_params
 from sample.gen_sampling_masks import resolve_omegas
 from sequences.ArbEPI import generate_arbepi
@@ -32,27 +33,36 @@ def main(export_ge: bool = False, plot: bool = False, gre: str = 'degre'):
     # (0 by default -- reproducible mask, every PNS/timing number quoted in
     # CLAUDE.md/README is seed-dependent; None gives a fresh, unseeded mask
     # each run).
-    omegas = resolve_omegas(params)
-    generate_arbepi(omegas, params)
+    try:
+        omegas = resolve_omegas(params)
+        generate_arbepi(omegas, params)
 
-    # 2. Calibration sequence (ghost correction + receiver gain)
-    generate_epical(params)
+        # 2. Calibration sequence (ghost correction + receiver gain)
+        generate_epical(params)
 
-    # 3. Noise prescan (noise covariance)
-    generate_noise(params)
+        # 3. Noise prescan (noise covariance)
+        generate_noise(params)
 
-    # 4. deGRE: dual-echo gradient echo reference (sensitivity maps + B0 field
-    # map). Last, not because 2/3 depend on it, but so its scan_info.mat
-    # TE_degre patch (see generate_degre's docstring) runs after
-    # generate_arbepi has created that file.
-    # --gre megre swaps it for the 20-echo monopolar multi-echo GRE
-    # (sequences/meGRE.py, 2.4 mm like the EPI), which patches the same
-    # scan_info.mat keys; its output is meGRE.seq/.pge, and the archive is
-    # still passed to preprocess/ as fn_gre.
-    if gre == 'megre':
-        generate_megre(params)
-    else:
-        generate_degre(params)
+        # 4. deGRE: dual-echo gradient echo reference (sensitivity maps + B0 field
+        # map). Last, not because 2/3 depend on it, but so its scan_info.mat
+        # TE_degre patch (see generate_degre's docstring) runs after
+        # generate_arbepi has created that file.
+        # --gre megre swaps it for the 20-echo monopolar multi-echo GRE
+        # (sequences/meGRE.py, 2.4 mm like the EPI), which patches the same
+        # scan_info.mat keys; its output is meGRE.seq/.pge, and the archive is
+        # still passed to preprocess/ as fn_gre.
+        if gre == 'megre':
+            generate_megre(params)
+        else:
+            generate_degre(params)
+
+    except TimingCheckError as e:
+        # Nothing invalid is written; draw where it went wrong instead.
+        from plot.plotting import plot_timing_error
+
+        fn = os.path.join(params.output_dir, f'{e.seqname}_timing_error.png')
+        plot_timing_error(e.seq, e.report).savefig(fn, dpi=100)
+        raise SystemExit(f'{e}\nPlot of the first failing block: {fn}') from e
 
     if plot:
         # Diagnostic sampling-mask/trajectory/PSF plots — see plot_last_run.py.

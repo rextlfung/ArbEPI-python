@@ -1,4 +1,4 @@
-"""Brain mask of a 4-D series, by skull stripping its temporal mean.
+"""Brain mask by skull stripping a mean image.
 
 method 'auto' uses FSL's `bet` when it is on PATH, else `brainextractor`, a
 pure-Python re-implementation of the same algorithm (Smith, Hum Brain Mapp
@@ -18,11 +18,6 @@ import tempfile
 
 import numpy as np
 from numpy.typing import NDArray
-
-
-def mean_image(series: NDArray) -> NDArray[np.float32]:
-    """Temporal mean of a (Nx, Ny, Nz, Nt) magnitude series."""
-    return np.asarray(series, dtype=np.float32).mean(axis=-1)
 
 
 def find_fsl_tool(name: str) -> str | None:
@@ -83,12 +78,11 @@ def bet_python(mean_vol: NDArray, voxel_size_mm, frac: float = 0.5) -> NDArray[n
     return np.asarray(be.compute_mask()) > 0
 
 
-def brain_mask(series_or_mean: NDArray, voxel_size_mm=(1.0, 1.0, 1.0), method: str = "auto",
+def brain_mask(vol: NDArray, voxel_size_mm=(1.0, 1.0, 1.0), method: str = "auto",
                frac: float = 0.5) -> NDArray[np.bool_]:
-    """Binary brain mask (Nx, Ny, Nz). method: 'auto', 'fsl', 'python' or
+    """Binary brain mask of a (Nx, Ny, Nz) mean image. method: 'auto', 'fsl', 'python' or
     'threshold' (voxels above 20% of the 98th percentile; no skull stripping).
     frac: BET's fractional intensity threshold (smaller -> larger brain)."""
-    vol = series_or_mean if series_or_mean.ndim == 3 else mean_image(series_or_mean)
     if method == "auto":
         method = "fsl" if shutil.which("bet") else "python"
     if method == "fsl":

@@ -52,6 +52,7 @@ from tqdm import tqdm
 from lib.make_prephasers import prephase_rewinders, stretched_prephasers
 from lib.readout_from_params import degre_sys
 from lib.seq_io import finalize_sequence, patch_scan_info
+from lib.shot_start import rf_spoil_phase
 from lib.trap4ge import ceil_to_raster, trap4ge
 from params import Params, load_params
 
@@ -271,9 +272,7 @@ def generate_megre(
         dummy = iZ < 0
         y = pe1[iY] if iZ > 0 else 0.0
         z = pe2[iZ - 1] if iZ > 0 else 0.0
-        ph = (0.5 * params.rf_phase_0 * rf_count**2) % 360.0 / 180 * math.pi
-        rf.phase_offset = ph
-        adc.phase_offset = ph
+        rf.phase_offset = adc.phase_offset = rf_spoil_phase(params, rf_count)
         rf_count += 1
         seq.add_block(rf, b['gz_ss'], pp.make_label('TRID', 'SET', 1 if dummy else 2))
         seq.add_block(b['gz_ssr'])

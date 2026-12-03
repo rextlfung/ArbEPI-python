@@ -352,15 +352,8 @@ def _crossing_matrix(pts: np.ndarray) -> np.ndarray:
     Vectorized: a fixed O(m^2) all-pairs orientation test, broadcasting
     the four `ccw` evaluations _segments_cross uses rather than looping in
     Python -- shared core for _count_crossings (sum) and
-    _euclidean_uncross_refine's first-crossing search (argmax), both of
-    which used to call _segments_cross directly in a Python double loop:
-    measured 289k such calls (0.47s/frame) at this repo's real hot-loop
-    scale, with the crossing-search loop (not _count_crossings, whose own
-    call count is negligible -- ~30 calls/frame) the actual dominant
-    caller (see docs/review-findings.md item 57). Verified equivalent to
-    the scalar loop on 5000+ random trials (small-integer grids with
-    shared endpoints/collinear points, and continuous coordinates up to
-    m=80)."""
+    _euclidean_uncross_refine's first-crossing search (argmax), which
+    is hot enough for the loop to matter (docs/review-findings.md item 57)."""
     m = len(pts)
     if m < 4:
         return np.zeros((0, 0), dtype=bool)
@@ -998,6 +991,7 @@ def _radial_plan(mask: np.ndarray, ETL: int, Nshots: int, deltak: Sequence[float
     folded = np.mod(theta, np.pi)  # [0, pi); folds opposite points together
     sort_idx = np.argsort(folded, kind='stable')
     n = len(sort_idx)
+    assert n == Nshots * ETL, f'Number of samples ({n}) must equal Nshots*ETL ({Nshots * ETL})'
     fs = folded[sort_idx]
     unwrapped = np.concatenate([fs, fs + np.pi])
     if tau0 is None:

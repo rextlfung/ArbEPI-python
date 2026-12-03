@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 torch = pytest.importorskip('torch')
-pytest.importorskip('snake')
+pytest.importorskip('torch')
 
 from simulate_fmri import b0, coils, physio  # noqa: E402
 from simulate_fmri import phantom as phantoms  # noqa: E402
@@ -241,5 +241,5 @@ def test_gridding_noise_gain_matches_preprocess_gridding():
     kx = nx / 2 / fov * (0.9 * u + 0.1 * u**3)
     rng = np.random.default_rng(0)
     noise = (rng.normal(size=(nfid, 4000)) + 1j * rng.normal(size=(nfid, 4000))) / np.sqrt(2)
-    measured = np.mean(np.abs(rampsamp2cart(noise, kx / 100, nx, fov * 100)) ** 2)
+    measured = np.mean(np.abs(rampsamp2cart(noise, kx / 100, nx, fov * 100, method='nufft')) ** 2)
     assert gridding_noise_gain(kx, nx, fov) == pytest.approx(measured, rel=0.05)

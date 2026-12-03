@@ -21,13 +21,12 @@ from recon.operators import (  # noqa: E402
     build_sense_b0_r2star,
     clip_b0_outliers,
 )
-from recon.utils import (  # noqa: E402
+from recon.studies import (  # noqa: E402
     _brute_force_time_varying_ksp,
     _build_operator,
     _setup_real_scale,
-    check_operator_unitary,
-    estimate_spectral_norm,
 )
+from recon.utils import check_operator_unitary, estimate_spectral_norm  # noqa: E402
 from tests._helpers import DEVICE, complex_randn  # noqa: E402
 
 
@@ -203,7 +202,7 @@ def test_more_segments_reduces_error_in_a_toy_grid():
 def test_more_segments_reduces_error_at_real_scale():
     """The actual realistic-regime check (real ETL=60, real field-map
     range -300 to +70 Hz), regression-guarding the conclusion
-    recon/utils.py's real-scale sweep found: L=32 (the
+    recon/studies.py's real-scale sweep found: L=32 (the
     production default, item 82) keeps relative forward-model error under
     1%, while L=6 (mirtorch's own Gmri default, no longer used here)
     doesn't come close -- a sharp, Nyquist-like phase transition around

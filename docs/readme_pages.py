@@ -15,8 +15,8 @@ would resolve the files' relative links against docs/ instead of the file's
 own directory, which is why this is a hook (conf.py's `source-read`).
 
 Links in the pulled text are rewritten: to another pulled file or section ->
-its page, to any other path in the repo -> GitHub, to a sibling checkout
-(`../ArbEPI`) -> plain text.
+its page, to a demo notebook or a page in docs/ -> that page, to any other path
+in the repo -> GitHub, to a sibling checkout (`../ArbEPI`) -> plain text.
 """
 
 import posixpath
@@ -85,8 +85,9 @@ def _parse(marker: re.Match):
 class Pages:
     """Scans the wrapper pages once, to know which page each heading lands on."""
 
-    def __init__(self, root: Path, docs: Path):
+    def __init__(self, root: Path, docs: Path, notebooks: dict[str, str] | None = None):
         self.root = root
+        self.notebooks = notebooks or {}  # repo path -> path under docs/
         self.page_of: dict[tuple[str, str], str] = {}
         self.default: dict[str, str] = dict(DEFAULT_PAGE)
         for md in sorted(docs.glob("*.md")):
@@ -110,6 +111,10 @@ class Pages:
                 return m.group(0)
             file, _, frag = target.partition("#")
             full = posixpath.normpath(posixpath.join(here, file)) if file else path
+            if full in self.notebooks:
+                return f"[{label}]({self.notebooks[full]})"
+            if full.startswith("docs/") and full.endswith(".md"):
+                return f"[{label}]({full[len('docs/'):]})"
             page = self.page_of.get((full, frag)) or self.default.get(full)
             anchor = f"#{frag}" if frag else ""
             if page is not None:

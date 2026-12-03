@@ -35,11 +35,8 @@ def calc_te_tr_delays(
     # echo, so the nominal echo (continuous echo-train index ETL/2 - 0.5)
     # is anchored at the actual echo, not at the composite block's center.
     # The first term is the time from the true RF center to the end of the
-    # RF block (the old `0.5 * pp.calc_duration(rf)` measured from the
-    # block's *middle*, which sits (ringdown - dead_time)/2 away from the
-    # physical RF center). Before these fixes, the realized TE ran
-    # ~0.6-0.7 ms later than prescribed at default params (gro1 block +
-    # in-block crossing time + RF-center offset, all silently omitted).
+    # RF block (not half its duration: the block's middle sits
+    # (ringdown - dead_time)/2 away from the physical RF center).
     min_te = (
         max(pp.calc_duration(rf), pp.calc_duration(gz_ss)) - (rf.delay + pp.calc_rf_center(rf)[0])
         + pp.calc_duration(gz_ssr)
@@ -76,7 +73,8 @@ def calc_te_tr_delays(
         tr_delay = math.floor((TR - min_tr) / sys.block_duration_raster) * sys.block_duration_raster
     else:
         warnings.warn(
-            f'Minimum achievable TR ({min_tr * 1e3:.3f} ms) exceeds prescribed TR ({TR * 1e3:.3f} ms).'
+            f'Minimum achievable TR ({min_tr * 1e3:.3f} ms) exceeds prescribed TR '
+            f'({TR * 1e3:.3f} ms per shot, i.e. volume_tr / Nshots).'
         )
         tr_delay = 0.0
 

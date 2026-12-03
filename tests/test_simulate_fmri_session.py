@@ -16,7 +16,7 @@ import numpy as np
 import pytest
 
 torch = pytest.importorskip('torch')
-pytest.importorskip('snake')
+pytest.importorskip('torch')
 pytest.importorskip('sigpy')
 
 from params import load_params  # noqa: E402

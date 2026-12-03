@@ -18,23 +18,8 @@ ge/seq2ceq.py) rather than a hardcoded time. The one difference from
 MATLAB's window -- per-segment `segment_dead_time`/`segment_ringdown_time`
 padding added by `pge2.getsegmentinstance.m` (~117us/segment, a
 GE-Ceq-interpreter artifact with no Pulseq-timeline equivalent) -- is not
-reproduced, and empirically accounts for the entire residual gap: computed
-against real MATLAB output (dumped via a since-removed `matlab_reference/
-dump_acoustics_blockrange.m` one-off script, preserved in git history) on this
-repo's four sequences as they existed at validation time (`GRE.seq`, the
-single-echo predecessor to today's dual-echo `deGRE.seq` -- these numbers
-were never re-measured after that rename/upgrade, so treat them as a
-historical record of the *method*'s accuracy, not a current claim about
-`deGRE.seq`), the window duration matches MATLAB's to within one 4us
-raster sample (GRE.seq: 173766 vs MATLAB's 173767 samples; ArbEPI.seq:
-25000 vs 25001), and the resulting acoustics number matches to <0.04%
-relative error (GRE.seq: 0.4024 here vs MATLAB's 0.402213; ArbEPI.seq:
-0.028146 here vs MATLAB's 0.02814424) -- see CLAUDE.md for the full
-reproduction record. Every sequence has changed since (the POPE readout,
-GRE -> deGRE, and the 2026-09-15 switch to the 2.4 mm / 90x90x60 default
-protocol), so none of these magnitudes describe today's sequences; for
-those, see docs/review-findings.md's "Current baseline" table (measured by
-this same Python check, not re-validated against a fresh MATLAB run).
+reproduced: validated against MATLAB, it left the acoustics number within
+0.04% (CLAUDE.md's GE export section has the record).
 """
 
 from dataclasses import dataclass
@@ -67,14 +52,7 @@ from scanners import ScannerSpec
 # sequences that are still within a standard-defined, permitted operating
 # mode. `.ok` therefore only gates on the 100% line (genuinely predicted
 # stimulation); 80-100% is surfaced as WARN via .summary(), same treatment
-# as acoustics below. This does not change what MATLAB's real
-# write_to_ge_from_seq.m path would do with the same sequence -- see
-# CLAUDE.md's "PNS finding history" for how the 80-115% range measured
-# across this repo's sequences before POPE was resolved (and
-# docs/review-findings.md's "Current baseline" table for today's numbers); the
-# 80/100% gate split above is a permanent design decision, not contingent
-# on that resolution, and still applies to any future sequence/parameter
-# change that pushes PNS back into the 80-100% WARN range.
+# as acoustics below.
 PNS_NORMAL_MODE_THRESHOLD = 80.0
 PNS_FIRST_CONTROLLED_MODE_THRESHOLD = 100.0
 

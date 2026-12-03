@@ -88,15 +88,15 @@ def _rampsamp2cart_spline(dr: np.ndarray, kx: np.ndarray, nx: int, fov_cm: float
 
 
 def rampsamp2cart(
-    dr: np.ndarray, kx: np.ndarray, nx: int, fov_cm: float, method: str = 'nufft'
+    dr: np.ndarray, kx: np.ndarray, nx: int, fov_cm: float, method: str = 'spline'
 ) -> np.ndarray:
     """Interpolate ramp-sampled data onto a Cartesian grid along axis 0.
 
     dr: [nr, ...] ramp-sampled raw data along the readout (1st) axis;
         trailing axes (echo, coil, ...) are treated as independent batch
         dims and regridded together.
-    method: 'nufft' (density-compensated adjoint NUFFT) or 'spline' (see the
-        module docstring; faster, needs even nx).
+    method: 'spline' (the default: see the module docstring; ~10x faster, needs
+        even nx) or 'nufft' (density-compensated adjoint NUFFT).
     Returns [nx, ...] gridded k-space data. Ports rampsamp2cart.m.
     """
     if method == 'spline':
@@ -119,14 +119,14 @@ def rampsamp2cart(
 
 def rampsampepi2cart(
     dr: np.ndarray, kxo: np.ndarray, kxe: np.ndarray, nx: int, fov_cm: float,
-    method: str = 'nufft',
+    method: str = 'spline',
 ) -> np.ndarray:
     """Interpolate ramp-sampled EPI data (odd/even echoes on different
     trajectories) onto a Cartesian grid. Ports rampsampepi2cart.m.
 
     dr: [nr, etl, ...] ramp-sampled raw data, EPI echo train along axis 1.
     kxo, kxe: [nr] k-space sample locations (cycles/cm) for odd/even echoes.
-    method: 'nufft' or 'spline', see rampsamp2cart.
+    method: 'spline' (default) or 'nufft', see rampsamp2cart.
     Returns [nx, etl, ...] gridded k-space data.
     """
     dr_shape = dr.shape

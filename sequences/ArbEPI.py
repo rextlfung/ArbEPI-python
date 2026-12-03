@@ -23,10 +23,14 @@ from tqdm import tqdm
 
 from lib.epi_shot import build_epi_shot_parts, new_spoil_rng
 from lib.mask2epi import (
-    _mask2epi_radial, mask2epi_laminar, mask2epi_radial, max_blip_steps, radial_golden_chain,
+    _mask2epi_radial,
+    mask2epi_laminar,
+    mask2epi_radial,
+    max_blip_steps,
+    radial_golden_chain,
 )
 from lib.readout_from_params import sequence_sys
-from lib.seq_io import finalize_sequence
+from lib.seq_io import finalize_sequence, scan_info_path
 from lib.shot_start import add_fatsat_and_excitation, draw_spoil_scales
 from params import Params
 
@@ -109,6 +113,32 @@ def _compute_schedules(
         for frame, future in enumerate(futures):
             schedules[frame], parts[:, :, frame] = future.result()
     return schedules, parts
+
+
+def _played_volume_tr(params: Params, min_tr: float) -> float:
+    return max(params.volume_tr, params.Nshots * min_tr)
+
+
+def _summary(
+    params: Params, seqname: str, te: float, echo_spacing: float, min_te: float, min_tr: float
+) -> str:
+    """What generate_arbepi built, and whether the prescribed TE and volume_tr were reached."""
+    volume_tr, min_volume_tr = _played_volume_tr(params, min_tr), params.Nshots * min_tr
+    lines = [
+        f'{seqname}: {params.Nframes} frames x {params.Nshots} shots x ETL {params.ETL} '
+        f'(R = {params.R:.4g}, {params.epi_trajectory}), {params.Nframes * volume_tr:.1f} s',
+        f'  TE {te * 1e3:.2f} ms (minimum {min_te * 1e3:.2f}), '
+        f'echo spacing {echo_spacing * 1e6:.0f} us, '
+        f'per-shot TR {volume_tr / params.Nshots * 1e3:.2f} ms (minimum {min_tr * 1e3:.2f}), '
+        f'volume TR {volume_tr:.4f} s (minimum {min_volume_tr:.4f})',
+    ]
+    if params.TE < min_te:
+        lines.append(f'  WARNING: TE {params.TE * 1e3:.2f} ms is below the minimum, so the sequence '
+                     f'plays {min_te * 1e3:.2f} ms.')
+    if params.volume_tr < min_volume_tr:
+        lines.append(f'  WARNING: volume_tr {params.volume_tr:.4f} s is below the minimum, so the '
+                     f'sequence plays {volume_tr:.4f} s. Set volume_tr >= {min_volume_tr:.4f}.')
+    return '\n'.join(lines)
 
 
 def generate_arbepi(omegas: np.ndarray, params: Params, seqname: str = 'ArbEPI') -> pp.Sequence:
@@ -241,14 +271,9 @@ def generate_arbepi(omegas: np.ndarray, params: Params, seqname: str = 'ArbEPI')
             # gx_pre+readout (gx_residual, computed once above; same for
             # every shot since it doesn't depend on the schedule); y/z rewind
             # the residual ky/kz blip-train moment for *this* shot,
-            # `(y_locs[-1] - Ny/2) * deltak[1]`, using the same 0-based
-            # k-offset convention the prephaser above already uses for
-            # `y_locs[0]` -- an earlier version of this line read
-            # `y_locs[-1] + 1 - Ny/2`, a literal, un-re-derived port of
-            # ArbEPI.m's 1-based `y_locs(end)` (docs/review-findings.md item
-            # 138) that overshot the rewind by exactly one deltak step,
-            # leaving ~0.5-0.7% of the intended spoiler moment as residual
-            # encoding instead of dephasing.
+            # `(y_locs[-1] - Ny/2) * deltak[1]`, with the prephaser's 0-based
+            # k-offset convention (no +1: ArbEPI.m's `y_locs(end)` is 1-based;
+            # docs/review-findings.md item 138).
             seq.add_block(
                 pp.scale_grad(gx_spoil, (x_scale * gx_spoil.area - gx_residual) / gx_spoil.area),
                 pp.scale_grad(
@@ -267,27 +292,14 @@ def generate_arbepi(omegas: np.ndarray, params: Params, seqname: str = 'ArbEPI')
             if params.TR > min_tr:
                 seq.add_block(pp.make_delay(tr_delay))
 
-    # Odd/even echo k-space trajectories for ghost correction. This used to
-    # be computed by EPIcal.py from its own separately-built sequence, but
-    # EPIcal is just this sequence's readout with ky/kz blips zeroed -- the
-    # y/z blips ride on separate gradient channels and don't affect gx
-    # timing/area, so the first two echoes' kx trajectory (the alternating
-    # odd/even readout polarity) is identical whether read from ArbEPI's or
-    # EPIcal's sequence. Computing it here means EPIcal.py no longer needs
-    # to run at all just to produce this. Physical k-space values
-    # (cycles/m), not indices -- no 1-based conversion applies.
+    # Odd/even echo kx trajectories (cycles/m, so no 1-based conversion), for
+    # gridding and ghost correction. EPIcal's are identical: its readout is
+    # this one with the ky/kz blips zeroed, on other gradient channels.
     #
-    # calculate_kspace() has no time_range argument, so computing this from
-    # the full (real) sequence costs a full-sequence FFT-free but O(all
-    # ADC samples) trajectory integration -- measured at 16.7s of a 46.8s
-    # full ArbEPI build (36%), just to keep 2*Nfid samples out of ~2.5M.
-    # Assemble a throwaway single-shot sequence instead, from the same
-    # already-built gx_pre/gro1/gro events: the y/z channels (prephasers,
-    # blips, gz_ss/gz_ssr, spoilers) don't affect kx at all, so a minimal
-    # gx-only sequence reproduces the real sequence's kx trajectory exactly
-    # (verified to ~1e-11, float precision noise, against the prior
-    # full-sequence computation) while running calculate_kspace() over a
-    # handful of blocks instead of the whole build.
+    # calculate_kspace() has no time_range argument and integrates the whole
+    # sequence, about a third of a full build for 2*Nfid samples. So it runs
+    # on a throwaway single-shot sequence of just the gx events, which has the
+    # same kx trajectory.
     kxoe_seq = pp.Sequence(system=sys_seq)
     kxoe_seq.add_block(pp.scale_grad(gx_pre, rg.gx_pre_scale))
     kxoe_seq.add_block(rg.gro1)
@@ -313,41 +325,31 @@ def generate_arbepi(omegas: np.ndarray, params: Params, seqname: str = 'ArbEPI')
         [(schedules + 1).astype(np.float64), schedules_te[..., None]], axis=-1,
     )
 
-    # Save everything preprocess/ needs for this acquisition in one file,
-    # scan_info.mat: the kxo/kxe trajectories and schedules/parts above, plus
-    # a snapshot of the scan scalars preprocess/config.py's
-    # load_seq_params reads (MATLAB's preprocess.m gets these by run()-ing a
-    # per-acquisition params.m into its workspace, which has no Python
-    # equivalent -- copying the whole params.py module would drag
-    # pypulseq/scanners.py into the separate, GE-SDK-constrained
-    # preprocessing venv just to read a handful of scalars). These three
-    # used to be three separate files (kxoe<Nx>.mat, samp_locs.mat,
-    # params.mat); consolidated now that all of them are written from this
-    # one place, at this one point in the pipeline (kxoe<Nx>.mat's
-    # Nx-dependent name was the original reason it needed its own file,
-    # resolved in a second step once Nx was known -- moot once it's just
-    # another key in the same dict as everything else here). Written as
-    # MATLAB v7.3 (HDF5-based) via hdf5storage, matching the original
-    # MATLAB code's `save(..., '-v7.3')` -- scipy.io.savemat can only write
-    # v5/v4, never v7.3.
+    volume_tr = _played_volume_tr(params, min_tr)
+
+    # scan_info.mat holds everything preprocess/ and simulate_fmri/ need from
+    # this acquisition: the trajectories and schedules above and the scan
+    # scalars preprocess.utils.load_seq_params reads (a data record, so those
+    # stages never import params.py or pypulseq). MATLAB v7.3 (HDF5), as the
+    # MATLAB original saves it; scipy.io cannot read or write that format.
     hdf5storage.savemat(
-        os.path.join(params.output_dir, 'scan_info.mat'),
+        scan_info_path(params),
         {
             'kxo': kxo, 'kxe': kxe,
             'schedules': schedules_out, 'parts': parts,
             'Nx': params.Nx, 'Ny': params.Ny, 'Nz': params.Nz,
             'ETL': params.ETL, 'R': params.R,
             'fov': params.fov,
-            'volume_tr': params.volume_tr,
-            'discard_duration': params.discard_duration,
+            # as played: a volume_tr below the minimum is lengthened to it
+            'volume_tr': volume_tr,
+            'discard_duration': params.n_frames_discard * volume_tr,
             'Nx_degre': params.Nx_degre, 'Ny_degre': params.Ny_degre, 'Nz_degre': params.Nz_degre,
             'fov_degre': params.fov_degre,
             # generate_degre's `c` loop excites every phase encode once per
             # echo (see sequences/deGRE.py) -- preprocess.py's raw deGRE
             # unflatten needs this to recover the acquisition-order shape.
             'n_echoes_degre': len(params.TE_degre),
-            # ΔTE for external phase-difference B0 mapping from preprocess.py's
-            # ksp_gre_echoes cache -- see that module's STEP 2.
+            # ΔTE for external phase-difference B0 mapping and R2*.
             'TE_degre': params.TE_degre,
             # 1 = binomial water excitation, 0 = fat-sat + sinc (params.excitation)
             'water_excitation': int(params.excitation == 'water'),
@@ -365,6 +367,7 @@ def generate_arbepi(omegas: np.ndarray, params: Params, seqname: str = 'ArbEPI')
     )
 
     # Write Pulseq .seq file
+    print(_summary(params, seqname, te_nominal_echo, gro_dur, min_te, min_tr))
     finalize_sequence(seq, params, seqname, params.fov)
 
     return seq

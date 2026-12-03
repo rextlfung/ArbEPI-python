@@ -1,7 +1,6 @@
 """Variable-density Poisson-disc sampling, following ../ArbEPI/lib/pd_sample.m
 (itself a MATLAB port of `sigpy.mri.poisson`, https://github.com/mikgroup/sigpy)
-with two corrections found while debugging a "hangs forever" report against
-the default full-scale params:
+with five corrections:
 
 1. **Reseed-per-iteration.** The point-placement core must be reseeded to
    the *same* fixed value on every binary-search iteration -- this is what
@@ -10,8 +9,7 @@ the default full-scale params:
    assumption requires. Both ../ArbEPI/lib/pd_sample.m (its
    `poisson_disc_core` helper only reseeds when `seed ~= 0`, but the outer
    loop always calls it with `seed=0`, so it silently never reseeds) and
-   this port's first version (a continuously-advancing `rng` across
-   iterations rather than a fixed-per-call seed) got this wrong. Without
+   any generator that keeps advancing across iterations get this wrong. Without
    it, the same `slope` value gives wildly different sample counts across
    iterations (measured: 54 to 1676 samples for the *identical* radius
    field on a 90x60 grid), so the search never converges and burns through
@@ -30,8 +28,7 @@ the default full-scale params:
    costs nothing in correctness.
 
 3. **Active-list cap.** `sigpy.mri.samp._poisson` also bounds its active
-   list at `nx*ny` (`while nx*ny > num_actives > 0`); an earlier version of
-   this port dropped that bound. Without it, once radius sits at its floor
+   list at `nx*ny` (`while nx*ny > num_actives > 0`). Without it, once radius sits at its floor
    of 1 pixel (always true near the calibration/high-density center
    regardless of slope), the continuous-space ellipse collision check can
    keep accepting new float-valued candidates that are individually
@@ -43,7 +40,7 @@ the default full-scale params:
    termination at the same point real sigpy does.
 
 4. **Seed the growth front outside the calibration region.** The single
-   initial active point used to be drawn uniformly over the whole grid.
+   initial active point must not be drawn uniformly over the whole grid.
    The calibration region starts pre-filled (every one of its cells
    already "occupied"), so a seed landing inside it collides on every one
    of its `max_attempts` tries -- nothing outside a fully-sampled region
@@ -84,10 +81,7 @@ Python this still took up to ~12s per `pd_sample()` call even after fixes
 1-3 (point 4 added later, measured across 60 seeds at production scale).
 It is JIT-compiled
 with `numba` for this reason -- the same reason real sigpy JIT-compiles
-its own equivalent function. `numba` is added as a narrow, single-function
-dependency here (unlike the earlier attempt to depend on the `sigpy`
-package wholesale, which was rejected both for its unrelated dependency
-surface and its own multi-year-stale PyPI release).
+its own equivalent function; this is the repo's only use of `numba`.
 """
 
 import math

@@ -13,34 +13,31 @@ Noll & Eddy 1997).
 
 Reads the saved NIfTIs (*_sum_t, *_sum_z, *_sum_psc, *_mask), the reconstruction's series and the GRE in
 recon/<run>_preprocessed.h5; the full-run maps are never refit; the split-half and replicate fits are done
-here (about a minute). Run with .venv-recon:
-    python -m analyze.report [--root DIR] [--only SUBSTRING] [--force]
+here (about a minute).
+    python -m analyze.report --root DIR [--only SUBSTRING] [--force]
+
+<root>/paradigm.json is {"task_onset_s", "period_s", "n_cycles", "on_s"} (s from the start of the run), and
+--root expects analysis folders named <res>mm_<arm>_<tag>; make_report takes any folder (see its docstring).
 """
 import argparse
 import glob
 import json
 import os
 import re
-import sys
+from functools import partial
 
-REPO = os.environ.get('ARBEPI_REPO', os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-sys.path.insert(0, REPO)
+import h5py
+import matplotlib
+import matplotlib.pyplot as plt
+import nibabel as nib
+import numpy as np
+from matplotlib.colors import ListedColormap, Normalize
 
-import h5py  # noqa: E402
-import matplotlib  # noqa: E402
+from analyze import glm
+from analyze.design import ExperimentParams, build_design_matrix, drift_basis
+from analyze.io import read_recon
+from simulate_fmri.analysis import alias, fit_mixed_binomial, levels
 
-matplotlib.use('Agg')
-import matplotlib.pyplot as plt  # noqa: E402
-import nibabel as nib  # noqa: E402
-import numpy as np  # noqa: E402
-from matplotlib.colors import ListedColormap, Normalize  # noqa: E402
-
-from analyze import glm  # noqa: E402
-from analyze.design import ExperimentParams, build_design_matrix, drift_basis  # noqa: E402
-from analyze.io import read_recon  # noqa: E402
-from simulate_fmri.analysis import alias, fit_mixed_binomial, levels  # noqa: E402
-
-ROOT = '/StorageRAID/rexfung/20261006tap'
 Q_FDR = 0.05
 TR_REPLICATES = 4  # test-retest: interleaved replicates of the run
 Z_GRID = np.array([1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0])  # thresholds of the mixed-binomial model
@@ -49,7 +46,6 @@ Z_MAX = 8.0  # one colour range for every figure
 LOWBAND_HZ = 0.15
 RESP_BAND = (0.2, 0.4)  # Hz, usual breathing
 CARDIAC_BAND = (0.8, 1.3)  # Hz, usual heart rate; drawn where it aliases to at this frame rate
-SCALE_COLORS = {'scale0': 'tab:blue', 'scale1': 'tab:orange'}
 
 
 def _zcmap(thr):
@@ -93,12 +89,16 @@ def recon_path(root, run, tag, summ):
 
 def parse(folder):
     name = os.path.basename(os.path.normpath(folder))
-    lowband = name.endswith('_lowband')
-    base = name[:-len('_lowband')] if lowband else name
     # run names are <res>mm_<arm> (radial, laminar, pd, caipi, caipi_rw, ...); tags start with a regularizer name
-    m = (re.match(r'^(\d+\.\d+mm_(?:radial|laminar))_(.+)$', base)
-         or re.match(r'^(\d+\.\d+mm_[a-z_]+?)_((?:wtv|llr|mslr|lr|hp)\S*)$', base))
-    return base, m.group(1), m.group(2), lowband
+    m = (re.match(r'^(\d+\.\d+mm_(?:radial|laminar))_(.+)$', name)
+         or re.match(r'^(\d+\.\d+mm_[a-z_]+?)_((?:wtv|llr|mslr|lr|hp)\S*)$', name))
+    return name, m.group(1), m.group(2)
+
+
+def block_onsets(paradigm, t0, T):
+    """Onsets (s from t0) of the task blocks of `paradigm` that overlap the T seconds starting at t0."""
+    o = [paradigm['task_onset_s'] + k * paradigm['period_s'] - t0 for k in range(paradigm['n_cycles'])]
+    return [x for x in o if x + paradigm['on_s'] > 0 and x < T]
 
 
 class Loaded:
@@ -111,7 +111,8 @@ class Loaded:
         with h5py.File(h5) as f:
             self.pieces = json.loads(f.attrs['pieces']) if 'pieces' in f.attrs else []
         meta = json.load(open(h5[:-3] + '.json'))
-        self.first_frame = meta['first_frame'] + n_discard  # of the frames kept
+        # first_frame: where a piece of a longer run starts (absent: a whole run)
+        self.first_frame = meta.get('first_frame', 0) + n_discard  # of the frames kept
         self.tr = tr
         self.nt = self.rec.series['sum'].shape[-1]
         self.t0 = self.first_frame * tr
@@ -125,7 +126,6 @@ class Loaded:
         self.Dpinv = np.linalg.pinv(self.D)
         self.t = self.t0 + (np.arange(self.nt) + 0.5) * tr
         self.paradigm = paradigm
-        self._brain_spec = {}
 
     def detrend(self, y):
         return y - (y @ self.Dpinv.T) @ self.D.T
@@ -429,13 +429,13 @@ def make_report(analysis_dir, loaded=None, out_root=None, paradigm=None, force=F
 
     A folder named like the 20261006tap analyses (<run>_<tag>) needs only analysis_dir. Otherwise pass h5 (the
     reconstruction), gre_h5 (a preprocessed file holding degre/img_echoes), base (the file prefix of the
-    analysis folder's NIfTIs and summary) and optionally title and note (a paragraph under the title)."""
+    analysis folder's NIfTIs and summary), paradigm (the dict of <root>/paradigm.json) and optionally title and note
+    (a paragraph under the title); h5 defaults to the reconstruction the summary names."""
     from scipy import stats as st
     root = os.path.dirname(os.path.dirname(os.path.normpath(analysis_dir)))
     base_parsed = base is None
     if base is None:
-        base, run, tag, lowband = parse(analysis_dir)
-        h5 = h5 or None
+        base, run, tag = parse(analysis_dir)
         gre_h5 = gre_h5 or f'{root}/recon/{run}_preprocessed.h5'
     name = os.path.basename(os.path.normpath(analysis_dir))
     out = f'{out_root}/{name}' if out_root else analysis_dir  # beside the maps by default
@@ -452,12 +452,8 @@ def make_report(analysis_dir, loaded=None, out_root=None, paradigm=None, force=F
     psc_map = np.asarray(nib.load(f'{analysis_dir}/{base}_sum_psc.nii.gz').dataobj, dtype=np.float32)
     brain = np.asarray(nib.load(f'{analysis_dir}/{base}_mask.nii.gz').dataobj) > 0
 
-    def onsets_fn(t0, T):
-        o = [paradigm['task_onset_s'] + k * paradigm['period_s'] - t0 for k in range(paradigm['n_cycles'])]
-        return [x for x in o if x + paradigm['on_s'] > 0 and x < T]
-
-    h5 = h5 or recon_path(root, run, tag, summ)
-    L = loaded or Loaded(h5, tr, onsets_fn, paradigm)
+    h5 = h5 or (summ['file'] if not base_parsed else recon_path(root, run, tag, summ))
+    L = loaded or Loaded(h5, tr, partial(block_onsets, paradigm), paradigm)
     vox = np.asarray(summ['voxel_size_mm'], dtype=float)
     shape = z.shape
 
@@ -737,7 +733,7 @@ def write_index(analysis_root):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
-    ap.add_argument('--root', default=ROOT)
+    ap.add_argument('--root', required=True, help='session folder holding analysis/, recon/ and paradigm.json')
     ap.add_argument('--only', default='')
     ap.add_argument('--force', action='store_true')
     a = ap.parse_args()
@@ -747,18 +743,13 @@ def main():
             and glob.glob(f'{d}/*_summary.json')]  # skip archived/, figures/, ...
     cache = {}
     for d in dirs:
-        base, run, tag, lowband = parse(d)
+        base, run, tag = parse(d)
         summ = json.load(open(f'{d}/{base}_summary.json'))
         h5 = recon_path(a.root, run, tag, summ)
         try:
             if h5 not in cache:
                 cache.clear()
-
-                def onsets_fn(t0, T, paradigm=paradigm):
-                    o = [paradigm['task_onset_s'] + k * paradigm['period_s'] - t0 for k in range(paradigm['n_cycles'])]
-                    return [x for x in o if x + paradigm['on_s'] > 0 and x < T]
-
-                cache[h5] = Loaded(h5, summ['tr'], onsets_fn, paradigm)
+                cache[h5] = Loaded(h5, summ['tr'], partial(block_onsets, paradigm), paradigm)
             print(make_report(d, loaded=cache[h5], paradigm=paradigm, force=a.force), flush=True)
         except Exception as e:  # keep going: one broken folder should not stop the rest
             print(f'FAILED {d}: {e!r}', flush=True)

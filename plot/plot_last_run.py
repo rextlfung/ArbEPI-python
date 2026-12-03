@@ -14,6 +14,7 @@ import hdf5storage
 import numpy as np
 import pypulseq as pp
 
+from lib.seq_io import scan_info_path
 from params import Params, load_params
 from plot.plotting import (
     plot_one_tr,
@@ -27,7 +28,7 @@ from plot.plotting import (
 def plot_last_run(params: Params, frame_idx: int = 0) -> None:
     # Reconstruct the exact sampling masks (all frames) from the schedule
     # that was actually used (scan_info.mat's schedules are 1-based).
-    schedules = hdf5storage.loadmat(f'{params.output_dir}/scan_info.mat')['schedules']
+    schedules = hdf5storage.loadmat(scan_info_path(params))['schedules']
     omegas = np.zeros((params.Ny, params.Nz, params.Nframes), dtype=bool)
     for frame in range(params.Nframes):
         iy, iz = schedules[frame, ..., 0].astype(int) - 1, schedules[frame, ..., 1].astype(int) - 1

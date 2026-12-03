@@ -584,21 +584,24 @@ class _Flatten(LinearMap):
         return self.op.adjoint(y.reshape(tuple(self.op.size_out)))
 
 
-class SectionL1(Prox):
-    """prox of sum_i lambdas[i] * ||v_i||_1, where v = [v_0; v_1; ...] is split
-    into consecutive sections of the given sizes (mirtorch's prox.Stack only
-    splits into equal sections)."""
+class SectionProx(Prox):
+    """prox of sum_i h_i(v_i), where v = [v_0; v_1; ...] is split into consecutive
+    sections of the given sizes (mirtorch's prox.Stack only splits into equal
+    ones) and each h_i is lam ||v_i||_1 ('l1') or (lam/2) ||v_i||^2 ('sq', whose
+    prox is v / (1 + alpha lam))."""
 
-    def __init__(self, lambdas: list[float], sizes: list[int]):
+    def __init__(self, kinds: list[str], lambdas: list[float], sizes: list[int]):
         super().__init__()
-        self.lambdas = list(lambdas)
-        self.sizes = list(sizes)
+        self.kinds, self.lambdas, self.sizes = list(kinds), list(lambdas), list(sizes)
 
     def _apply(self, v: torch.Tensor, alpha) -> torch.Tensor:
         out = []
-        for lam, section in zip(self.lambdas, torch.split(v, self.sizes)):
-            thresh = float(alpha) * lam
-            out.append(torch.sign(section) * torch.clamp(section.abs() - thresh, min=0))
+        for kind, lam, sec in zip(self.kinds, self.lambdas, torch.split(v, self.sizes)):
+            if kind == "sq":
+                out.append(sec / (1 + float(alpha) * lam))
+            else:
+                thresh = float(alpha) * lam
+                out.append(torch.sign(sec) * torch.clamp(sec.abs() - thresh, min=0))
         return torch.cat(out)
 
 
@@ -615,7 +618,8 @@ class WaveletTV:
         W = Wavelet3D(img_shape, wave=wave, levels=levels)
         D = _Flatten(Diffnd(list(img_shape), dims=[0, 1, 2]))
         self.G = Vstack([W, D], dim=0)
-        self.h_prox = SectionL1([lamb_l1, lamb_tv], [W.size_out[0], D.size_out[0]])
+        self.h_prox = SectionProx(
+            ["l1", "l1"], [lamb_l1, lamb_tv], [W.size_out[0], D.size_out[0]])
         # ||W||^2 = 1, ||D||^2 <= 4 per axis; inflated 5% as a safe upper bound.
         self.G_norm_squared = 1.05 * (1 + 4 * len(img_shape))
 
@@ -751,26 +755,6 @@ class _Projector(LinearMap):
 
     def _apply_adjoint(self, y):
         return self.hp.apply(y.reshape(tuple(self.size_in)))
-
-
-class SectionProx(Prox):
-    """prox of sum_i h_i(v_i) over consecutive sections v_i (sizes), each h_i
-    either lam ||v_i||_1 ('l1') or (lam/2) ||v_i||^2 ('sq', whose prox is
-    v / (1 + alpha lam))."""
-
-    def __init__(self, kinds: list[str], lambdas: list[float], sizes: list[int]):
-        super().__init__()
-        self.kinds, self.lambdas, self.sizes = list(kinds), list(lambdas), list(sizes)
-
-    def _apply(self, v: torch.Tensor, alpha) -> torch.Tensor:
-        out = []
-        for kind, lam, sec in zip(self.kinds, self.lambdas, torch.split(v, self.sizes)):
-            if kind == "sq":
-                out.append(sec / (1 + float(alpha) * lam))
-            else:
-                thresh = float(alpha) * lam
-                out.append(torch.sign(sec) * torch.clamp(sec.abs() - thresh, min=0))
-        return torch.cat(out)
 
 
 class SpatioTemporalWaveletTV:

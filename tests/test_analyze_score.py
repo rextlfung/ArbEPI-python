@@ -1,6 +1,6 @@
 """analyze/score.py: scoring reconstructions against a known truth. The truth
-file is written directly (the layout simulate_fmri/from_real.py, session.py and
-ideal.py produce), so nothing here needs torch or SNAKE."""
+file is written directly (the layout simulate_fmri/'s session.py and from_real.py
+produce), so nothing here needs torch."""
 
 import h5py
 import numpy as np
