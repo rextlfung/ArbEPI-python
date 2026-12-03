@@ -54,7 +54,7 @@ has one Settings cell; keep both when editing, and keep the notebooks runnable.
 | `analyze/demo.ipynb` | `.venv` (`--extra analyze`), ~1 min (2 without FSL) | same, with `--extra analyze` |
 | `recon/demo_custom.ipynb` | `.venv-recon`, CPU, ~2 min | `uv run --extra recon --with nbconvert ...` |
 | `preprocess/demo.ipynb` | `.venv-preprocessing` (GERecon, `20260915ball`), ~10 min | set `PREPROCESS_DEMO_OUTDIR` so the session's files aren't overwritten |
-| `recon/demo.ipynb` | `.venv-recon`, GPU, `20260915ball`, ~12 min | as `demo_custom` |
+| `recon/demo.ipynb` | `.venv-recon`, GPU, `20260915ball`, ~16 min | as `demo_custom` |
 | `simulate_fmri/demo.ipynb` | `.venv-simulate`, GPU, hours from nothing | only with the study on disk |
 
 A change that alters what a notebook calls or shows means re-executing it in the

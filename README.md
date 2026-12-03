@@ -19,7 +19,7 @@ The quickest way in: open the notebook closest to what you want, run it, then ch
 | [`quickstart.ipynb`](quickstart.ipynb) | **the whole pipeline**: protocol → sequences → simulated raw data → preprocessing → reconstruction → score against the truth | `.venv-simulate`, CPU | 5 min |
 | [`demo.ipynb`](demo.ipynb) | designing a protocol, **your own sampling mask**, trajectories, pulse diagram, PNS, GE check | main env | 1 min |
 | [`preprocess/demo.ipynb`](preprocess/demo.ipynb) | each preprocessing step on a real scan, and every option | a scan, GERecon | 10 min |
-| [`recon/demo.ipynb`](recon/demo.ipynb) | every reconstruction on a real scan | a preprocessed scan, GPU | 12 min |
+| [`recon/demo.ipynb`](recon/demo.ipynb) | every reconstruction on a real scan | a preprocessed scan, GPU | 16 min |
 | [`recon/demo_custom.ipynb`](recon/demo_custom.ipynb) | **your own k-space and your own regularizer**, Python API | `.venv-recon`, CPU | 2 min |
 | [`analyze/demo.ipynb`](analyze/demo.ipynb) | motion correction, brain mask, activation maps, comparing and scoring reconstructions | main env, CPU | 1–2 min |
 | [`simulate_fmri/demo.ipynb`](simulate_fmri/demo.ipynb) | a full-size simulated fMRI study: physiological noise, spectra, effect of the B0 model | `.venv-simulate`, GPU | hours (minutes once computed) |
