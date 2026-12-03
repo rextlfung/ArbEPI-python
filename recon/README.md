@@ -461,10 +461,23 @@ $$g(X_1,\dots,X_K) = \sum_k \lambda_k \sum_{\text{patches } b} \|P_b(X_k)\|_*$$
   either way, so the chunk size changes neither the result nor the speed; any value from
   1 to a few dozen will do. (A 516-frame, 23-coil, 136 x 136 x 44 run then just fits in
   38 GB; the rest of the peak is the solver's image-sized buffers.)
-- The weights follow the paper's eq. 4,
-  $\lambda_k = \lambda_{\text{global}} \big(\sqrt{p_k} + \sqrt{N_t} + \sqrt{\log(N_{\text{vox}} N_t / \max(p_k, N_t))}\big)$
+- **λ, by default:** each scale's $\lambda_k$ is 2 × its **Monte Carlo noise
+  floor**: unit-variance complex noise on the sampled k-space points is pushed
+  through this run's $A^H$ (its masks, coil maps and, with `--B0`, field map,
+  normalized like the data), cut into non-overlapping patches of that scale, and
+  the 99th percentile over patches of the top singular value is the floor (the
+  top singular value of the whole matrix for a whole-volume scale). It costs one
+  adjoint and one pass of patch SVDs, is seeded, and is printed and saved
+  (`noise_floors` in the `.json`). The factor 2 is not a setting: nuclear-norm
+  theory asks for λ ≥ 2 × the noise term (Negahban & Wainwright, *Ann. Stat.*
+  2011, doi:10.1214/10-AOS850, Theorem 1), and on a known-truth testbed the
+  converged reconstruction removed noise and incoherent aliasing alike at 1, 2
+  and 3 × the floor, so a larger factor only cost activation amplitude (it does
+  also remove more model-mismatch fluctuation on real data).
+- `--lambda-global X` instead uses the paper's closed-form weights (eq. 4),
+  $\lambda_k = X \big(\sqrt{p_k} + \sqrt{N_t} + \sqrt{\log(N_{\text{vox}} N_t / \max(p_k, N_t))}\big)$
   with $p_k$ the number of voxels per patch — the expected largest singular
-  value of a unit-variance Gaussian noise patch.
+  value of a unit-variance Gaussian noise patch, for a unitary operator.
 - Early stopping: iterations stop when the relative change drops below
   `--conv-tol` (default 1e-5); `--conv-tol 0` always runs `--niter`.
 - If it runs out of memory it falls back to FPGM, then PGM, then the CPU
@@ -489,10 +502,11 @@ forward model, a **unit-norm operator**. `run_sense` arranges both:
 2. **Operator.** For `mslr`, $A$ is divided by its spectral norm
    $\sigma_1(A)$, estimated by power iteration. Plain SENSE already has
    $\sigma_1 \approx 1$; the B0 operators measure about 1.2–1.9.
-3. **`--lambda-global` defaults to R**, the acceleration factor. The paper's
-   formula calibrates the weights for noise alone; incoherent aliasing is
-   noise-like but more structured, so it needs stronger regularization.
-   `--lambda-global 1` gives the paper's noise-only weighting.
+3. **λ.** The default (2 × the measured noise floor, above) needs both
+   scalings; so does `--lambda-global`, whose `1` is the paper's noise-only
+   weighting. Earlier versions defaulted to `--lambda-global R` (until
+   2026-12): that erased small activations (R = 10, a 2% activation in 123
+   voxels kept 0.26 of its amplitude, versus 0.69 at 2 × the floor).
 
 ### L1-wavelet + TV (`WaveletTV`)
 
