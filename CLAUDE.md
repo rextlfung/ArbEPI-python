@@ -2057,7 +2057,13 @@ approach_to_steady_state`, `--approach-to-steady-state`, 2026-12-03, the first s
 looking at SASS for this sequence, user decision): `transient.py` turns each tissue's
 spoiled-GRE recursion from rest into 'amp' modes (exact: the signal is linear in the
 magnetization; the flip-angle dependence factored by an SVD into a few terms per tissue,
-1e-3 relative error). Off by default so earlier studies stay reproducible.
+1e-3 relative error). Off by default so earlier studies stay reproducible. It was built to
+look at SASS (Mathew et al., Nature Methods 2026, doi:10.1038/s41592-025-02902-0) for this
+sequence, which was then parked (user decision, 2026-12-03): on the 2.4 mm R 10 protocol the
+magnetization from rest is 1.91x / 1.46x / 1.25x steady state in frames 0-2 and steady by frame 3
+(~1.5 s, vs 8-10 s in the paper), and the within-frame change adds 7.6 points of error to frame 0.
+Experiment, findings and what was not done: `docs/TODO.md` (SASS) and
+`/StorageRAID/rexfung/20261203sim_transient/README.md`.
 
 See `README.md` for the getting-started walkthrough and the full
 `Getting started` / `GE export` usage examples.
