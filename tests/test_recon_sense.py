@@ -397,6 +397,51 @@ def test_cycle_spinning_is_the_default(tmp_path, monkeypatch):
     assert all(k["strides"] == k["patch_sizes"] for k in got)
 
 
+def test_warmup_frames_are_skipped_unless_asked(tmp_path):
+    """Frames before n_frames_discard (recorded by preprocess, kept in the k-space) are not
+    reconstructed by default; include_warmup keeps them; explicit frames are absolute."""
+    Nx, Ny, Nz, Nc, Nt = 12, 12, 8, 4, 5
+    fn_ksp, fn_smaps = _write_synthetic_dataset(tmp_path, Nx, Ny, Nz, Nc, Nt, R=3.0)
+    with h5py.File(fn_ksp, "r+") as f:
+        f.attrs["n_frames_discard"] = 2
+    kw = dict(fn_ksp=fn_ksp, fn_smaps=fn_smaps, reg="none", niters=3, device=DEVICE)
+    default, everything = run_sense(**kw), run_sense(**kw, include_warmup=True)
+    explicit = run_sense(**kw, frames=[1, 2])
+    assert default.X_recon.shape[-1] == 3 and default.meta["first_frame"] == 2
+    assert everything.X_recon.shape[-1] == 5 and everything.meta["first_frame"] == 0
+    assert explicit.X_recon.shape[-1] == 2 and explicit.meta["first_frame"] == 1
+    assert torch.equal(default.X_recon, run_sense(**kw, frames=[2, 3, 4]).X_recon)
+    assert default.meta["n_frames_discard"] == 2
+
+
+def test_default_lambda_is_a_multiple_of_the_monte_carlo_noise_floor(tmp_path):
+    """By default lambda = NOISE_FLOOR_MULTIPLIER x the top singular value that unit noise alone
+    gives a patch of A^H n (seeded), and reconstructing pure noise with it returns almost nothing."""
+    import recon.sense as rs
+    from recon.regularizers import noise_floors
+    from recon.utils import load_normalized_smaps
+
+    Nx, Ny, Nz, Nc, Nt = 12, 12, 8, 4, 16
+    fn_ksp, fn_smaps = _write_synthetic_dataset(tmp_path, Nx, Ny, Nz, Nc, Nt, R=3.0)
+    with h5py.File(fn_ksp, "r+") as f:  # unit complex noise on the sampled points, nothing else
+        k = f["ksp_epi_zf"][()]
+        rng = np.random.default_rng(0)
+        noise = (rng.standard_normal(k.shape) + 1j * rng.standard_normal(k.shape)) / np.sqrt(2)
+        f["ksp_epi_zf"][...] = np.where(k != 0, noise, 0).astype(k.dtype)
+    kw = dict(fn_ksp=fn_ksp, fn_smaps=fn_smaps, patch_sizes=[(4, 4, 4)], strides=[(4, 4, 4)],
+              sigma1A=1.0, device=DEVICE, mom="pogm", conv_tol=0.0, niters=60)
+    r = run_sense(**kw)
+    assert r.meta["lambda_rule"] == "noise floor"
+    floor = r.meta["noise_floors"][0]
+    assert r.lambdas[0] == pytest.approx(rs.NOISE_FLOOR_MULTIPLIER * floor)
+    _, smaps = load_normalized_smaps(fn_smaps, DEVICE)
+    A = build_sense(smaps, load_omega(fn_ksp, Nx, Ny, Nz, Nt, DEVICE))
+    assert noise_floors(A.A, 1.0, (Nx, Ny, Nz), [(4, 4, 4)])[0] == pytest.approx(floor)
+    unregularized = run_sense(**kw, lambda_global=1e-9)
+    assert unregularized.meta["lambda_rule"] == "Ong-Lustig"
+    assert r.X_recon.norm() < 0.05 * unregularized.X_recon.norm()
+
+
 @pytest.mark.parametrize("kw, match", [
     (dict(reg="mslr"), "needs patch_sizes"),
     (dict(reg="mslr", patch_sizes=[(4, 4)]), "three positive integers"),

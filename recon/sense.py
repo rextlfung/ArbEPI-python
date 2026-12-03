@@ -43,6 +43,7 @@ from recon.regularizers import (
     SpatioTemporalWaveletTV,
     TemporalHighPass,
     WaveletTV,
+    noise_floors,
 )
 from recon.solvers import ChunkedDataFidelity, cg, pdhg, pogm_restart
 from recon.unshrink import unshrink as unshrink_svs
@@ -60,6 +61,14 @@ from recon.utils import (
 )
 
 REGULARIZERS = ("none", "mslr", "wavelet-tv")
+
+# mslr's default lambda for each scale: this many times the scale's Monte Carlo noise floor
+# (regularizers.noise_floors). 2 is the lower bound of Negahban & Wainwright (Ann. Stat. 2011,
+# doi:10.1214/10-AOS850, Theorem 1). On a known-truth testbed (2026-12) the converged solution
+# removed noise and incoherent aliasing alike at 1, 2 and 3 times the floor, and a larger
+# multiple only cost activation amplitude; on real data a larger multiple also removes more
+# model-mismatch fluctuation. Not a user setting (a design decision); --lambda-global overrides it.
+NOISE_FLOOR_MULTIPLIER = 2.0
 
 
 @dataclass
@@ -154,6 +163,11 @@ def _check_patches(patch_sizes, strides):
 def run_sense(**kwargs) -> ReconResult:
     """Reconstruct the frames of fn_ksp with regularizer `reg`.
 
+    frames: absolute frame indices of fn_ksp to reconstruct. None (default): every
+    frame from n_frames_discard on, the warm-up frames preprocess() records but keeps
+    in the k-space (the approach to steady state); with include_warmup, every frame.
+    The first frame reconstructed is recorded as meta['first_frame'].
+
     fn_b0map: an .h5 with a 'b0_map' (normally fn_ksp itself); when given, A models B0
     phase accrual (SENSE_B0), using fn_ksp's per-sample 'echo_times'. With
     r2star_map (1/s, EPI grid) as well, A also models R2* decay relative to
@@ -184,10 +198,11 @@ def run_sense(**kwargs) -> ReconResult:
     - mslr: A is divided by sigma1A (normalize_operator), so A is
       unit-norm like the unitary operator the lambda formula assumes.
 
-    lambda_global (mslr): scales the Ong & Lustig weights, which are
-    calibrated for unit-variance noise; None (default) means the acceleration
-    factor R, since incoherent aliasing needs stronger regularization than
-    noise alone.
+    lambda_global (mslr): None (default): each scale's lambda is NOISE_FLOOR_MULTIPLIER
+    times its Monte Carlo noise floor (regularizers.noise_floors: the top singular
+    value unit k-space noise alone produces in a patch of A^H n, through this run's
+    operator). A number instead scales the Ong & Lustig closed-form weights, which
+    assume a unitary operator and unit-variance noise (1 = the paper's weighting).
 
     cycle_spin_seed (mslr): every prox shifts each local scale's patch grid by one
     random shift (cycle spinning, `MultiScaleLowRank`), seeded by this; on by
@@ -252,6 +267,7 @@ def _run_sense_once(
     fn_smaps: str,
     reg: str = "mslr",
     frames: list[int] | None = None,
+    include_warmup: bool = False,
     device: torch.device | str | None = None,
     fn_b0map: str | None = None,
     r2star_map: torch.Tensor | None = None,
@@ -307,10 +323,19 @@ def _run_sense_once(
 
     with h5py.File(fn_ksp, "r") as f:
         ksp_shape = f["ksp_epi_zf"].shape  # cheap metadata peek, no data read
+        n_warmup = int(f.attrs.get("n_frames_discard", 0))
     assert ksp_shape == (Nx, Ny, Nz, Nvc, ksp_shape[-1]), (
         f"smaps shape {tuple(smaps.shape)} doesn't match k-space dims {ksp_shape[:4]}"
     )
-    frames = list(range(ksp_shape[-1])) if frames is None else list(frames)
+    if frames is None:
+        first = 0 if include_warmup else n_warmup
+        if first >= ksp_shape[-1]:
+            raise ValueError(f"{fn_ksp}: all {ksp_shape[-1]} frames are warm-up frames")
+        if first:
+            print(f"Skipping the {first} warm-up frame(s) (n_frames_discard); "
+                  "include_warmup=True / --include-warmup keeps them")
+        frames = list(range(first, ksp_shape[-1]))
+    frames = list(frames)
     Nt = len(frames)
     if Nt == 0 or not all(0 <= t < ksp_shape[-1] for t in frames):
         raise ValueError(f"frames {frames} not within the {ksp_shape[-1]} frames of {fn_ksp}")
@@ -371,23 +396,35 @@ def _run_sense_once(
 
     del omega  # A holds the sampling pattern
     common = dict(R=R, sigma1A=float("nan") if sigma1A is None else sigma1A)
+    frame_meta = dict(first_frame=frames[0], n_frames_discard=n_warmup)
     temporal = dict(hp_weight=hp_weight, hp_cutoff_hz=hp_cutoff_hz if hp else None,
                     volume_tr_s=volume_tr_s if hp else None, hp_keep=hp.keep if hp else None)
     if reg == "none":
-        return _solve_cg(A, ksp, (Nx, Ny, Nz, Nt), niters, cg_tol, common, hp, hp_weight, sigma1A,
-                         temporal)
-    if reg == "wavelet-tv":
-        if joint or lamb_ttv > 0 or hp is not None:
-            return _solve_wavelet_tv_joint(
-                A, ksp, (Nx, Ny, Nz, Nt), sigma1A, lamb_l1, lamb_tv, lamb_ttv, wave, levels,
-                niters, hp, hp_weight, common, temporal, trace_every,
-            )
-        return _solve_wavelet_tv(
+        result = _solve_cg(A, ksp, (Nx, Ny, Nz, Nt), niters, cg_tol, common, hp, hp_weight,
+                           sigma1A, temporal)
+    elif reg == "wavelet-tv" and (joint or lamb_ttv > 0 or hp is not None):
+        result = _solve_wavelet_tv_joint(
+            A, ksp, (Nx, Ny, Nz, Nt), sigma1A, lamb_l1, lamb_tv, lamb_ttv, wave, levels,
+            niters, hp, hp_weight, common, temporal, trace_every,
+        )
+    elif reg == "wavelet-tv":
+        result = _solve_wavelet_tv(
             A, ksp, (Nx, Ny, Nz, Nt), sigma1A, lamb_l1, lamb_tv, wave, levels, niters, common,
             trace_every,
         )
-    if lambda_global is None:
-        lambda_global = float(R)
+    else:
+        result = _run_mslr(A, ksp, (Nx, Ny, Nz, Nt), sigma1A, patch_sizes, strides,
+                           lambda_global, mom, niters, conv_tol, normalize_operator, common, hp,
+                           hp_weight, temporal, cycle_spin_seed, fn_init, dc_chunk, unshrink,
+                           device)
+    result.meta.update(frame_meta)
+    return result
+
+
+def _run_mslr(A, ksp, shape, sigma1A, patch_sizes, strides, lambda_global, mom, niters,
+              conv_tol, normalize_operator, common, hp, hp_weight, temporal, cycle_spin_seed,
+              fn_init, dc_chunk, unshrink, device) -> ReconResult:
+    Nx, Ny, Nz, Nt = shape
     init_X = None
     if fn_init is not None:
         with h5py.File(fn_init, "r") as f:
@@ -474,16 +511,24 @@ def _solve_mslr(
     dc_chunk=None,
     unshrink=False,
 ) -> ReconResult:
-    g = MultiScaleLowRank(patch_sizes, strides, shape, lambda_global, cycle_spin_seed)
-    S = g.synthesis  # (Nx,Ny,Nz,Nt,Nscales) -> (Nx,Ny,Nz,Nt)
-    Nscales = g.Nscales
-
     blocks, op_scale = A.A, 1.0  # the unscaled per-frame operators, for the chunked path
     if normalize_operator:
         print(f"  Normalizing A by 1/sigma1A = 1/{sigma1A:.4f}")
         A = (1.0 / sigma1A) * A
         op_scale = 1.0 / sigma1A
         sigma1A = 1.0
+    floors = None
+    if lambda_global is None:
+        floors = noise_floors(blocks, op_scale, tuple(shape[:3]), patch_sizes)
+        print(f"  Monte Carlo noise floors {[round(f, 4) for f in floors]}; "
+              f"lambda = {NOISE_FLOOR_MULTIPLIER:g} x floor")
+    g = MultiScaleLowRank(
+        patch_sizes, strides, shape, 1.0 if lambda_global is None else lambda_global,
+        cycle_spin_seed,
+        lambdas=None if floors is None else [NOISE_FLOOR_MULTIPLIER * f for f in floors],
+    )
+    S = g.synthesis  # (Nx,Ny,Nz,Nt,Nscales) -> (Nx,Ny,Nz,Nt)
+    Nscales = g.Nscales
     # f(X) = 0.5||A S X - y||^2 [+ (mu/2)||P S X||^2]; mu relative to ||A||^2, so
     # mu * sigma1A^2 once A is normalized (sigma1A = 1) or not.
     mu = hp_weight * sigma1A**2 if hp is not None else 0.0
@@ -612,6 +657,9 @@ def _solve_mslr(
             iterations_run=len(dc_costs) - 1,
             converged=len(dc_costs) - 1 < niters,
             lambda_global=lambda_global,
+            lambda_rule="noise floor" if floors else "Ong-Lustig",
+            noise_floors=floors,
+            noise_floor_multiplier=NOISE_FLOOR_MULTIPLIER if floors else None,
             patch_sizes=g.patch_sizes,
             strides=g.strides,
             normalize_operator=normalize_operator,
@@ -864,7 +912,10 @@ def _cli() -> None:
         default=None,
         help="iterations (default: none 150, mslr 200, wavelet-tv 100)",
     )
-    p.add_argument("--frames", default=None, help="frame indices, e.g. 0,1,2 or 0-9 (default: all)")
+    p.add_argument("--frames", default=None,
+                   help="frame indices, e.g. 0,1,2 or 0-9 (default: all but the warm-up frames)")
+    p.add_argument("--include-warmup", action="store_true",
+                   help="also reconstruct the n_frames_discard warm-up frames (default: skip them)")
     p.add_argument("--device", default=None,
                    help="default: cuda if available, and cpu if that runs out of memory")
     lr = p.add_argument_group("mslr")
@@ -883,7 +934,9 @@ def _cli() -> None:
         help="stride per --patch, same format (default: the patch size, no overlap)",
     )
     lr.add_argument(
-        "--lambda-global", type=float, default=None, help="default: acceleration factor R"
+        "--lambda-global", type=float, default=None,
+        help="scale the Ong & Lustig closed-form weights instead (default: lambda = "
+        f"{NOISE_FLOOR_MULTIPLIER:g} x each scale's Monte Carlo noise floor)"
     )
     lr.add_argument(
         "--cycle-spin",
@@ -957,6 +1010,7 @@ def _cli() -> None:
         nbins_b0=a.nbins_b0,
         niters=a.niter or {"none": 150, "mslr": 200, "wavelet-tv": 100}[a.reg],
         frames=frames,
+        include_warmup=a.include_warmup,
         sigma1A=a.sigma1A,
         hp_weight=a.hp_weight,
         hp_cutoff_hz=a.hp_cutoff,

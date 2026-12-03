@@ -34,9 +34,9 @@ uv run python -m analyze --recon <datdir>/recon/sense_mslr_b0/<seq>_recon.h5 \
   defaults to the `volume_tr` in the recon's `.json` (from `scan_info.mat`, through the
   preprocessed file); older recons don't have it and need `--tr`.
 - `--onsets` are seconds from the first frame kept, and may be negative (a block
-  that began before it). `--n-discard` drops leading frames: the sequence's own
-  warm-up frames are still in the file, unless `recon.sense --frames` or
-  `postprocess --n-discard` left them out. Drop them in one place only.
+  that began before it). `recon.sense` leaves out the sequence's own warm-up
+  frames unless run with `--include-warmup`; `--n-discard` drops further leading
+  frames.
 - `--voxel-size`: mm, if there is no `.json` next to the `.h5`.
 - `--image X_recon_shrunk`: analyze an `--reg mslr` reconstruction's image before
   unshrinking (`recon.unshrink`); `analyze.compare` takes the same as

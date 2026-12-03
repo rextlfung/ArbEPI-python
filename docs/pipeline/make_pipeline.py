@@ -621,8 +621,8 @@ def draw(d):
     d.label(gx0 + 14, r_y + 22, 'Iterative SENSE (dotted) · sense.py', 'start', 't-section')
     prep = [
         ('title', 'Initialize k-space and operator'), ('mono', 'sense.py · run_sense()'),
-        ('para', '1. Frames: all kept, or a subset with --frames. Warm-up frames '
-                 '(n_frames_discard) are recorded in the file, not dropped.'),
+        ('para', '1. Frames: all but the warm-up frames (n_frames_discard, kept in the file; '
+                 '--include-warmup keeps them), or a subset with --frames.'),
         ('para', '2. Gather y: only the sampled (ky, kz) points of each frame.'),
         ('para', '3. Operator: smaps RSS-normalized; with --B0 the field map is clipped to '
                  'its 0.1–99.9 percentiles.'),
@@ -640,7 +640,7 @@ def draw(d):
         ('title', 'Objective'), ('mono', 'sense.py · run_sense()'),
         ('mathc', r'\hat{x} = \arg\min_x \ \dfrac{1}{2}\,\|Ax - y\|_2^2 + R(x)'),
         ('para', 'x: one 3D image per frame. y, A: as initialized above. R(x) is the '
-                 'regularizer; for mslr, λ defaults to the acceleration factor.'),
+                 'regularizer; for mslr, λ defaults to 2 × the measured noise floor.'),
     ])
     cw = 228  # three columns: A | R | solver
     cg = (iw - 3 * cw) // 2

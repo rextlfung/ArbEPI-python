@@ -81,7 +81,7 @@ Without a scanner, [`simulate_fmri/`](simulate_fmri/README.md) writes the raw da
    | `volume_tr` | Time to acquire one 3D volume, s. Each volume takes `Nshots` excitations, so the TR per shot is `volume_tr / Nshots`. The default is the fastest its protocol allows | 0.506 s |
    | `duration` | Scan duration over all frames, s | 60 s |
    | `T1` | Tissue T1, s (sets the Ernst flip angle) | 1.3 s |
-   | `n_frames_discard` | Warm-up frames. They are acquired and stay in the data (the count is recorded); drop them at reconstruction (`--frames`) or in the analysis (`--n-discard`) | 0 |
+   | `n_frames_discard` | Warm-up frames. They are acquired and stay in the k-space (the count is recorded); `recon.sense` skips them by default (`--include-warmup` keeps them), `recon.rss` does not | 0 |
    | `ETL` | Echo train length (echoes per shot) | 54 |
    | `R` | Acceleration factor. `floor(Ny*Nz/R)`, the samples per frame, must be a multiple of `ETL`: `Nshots = floor(Ny*Nz/R) / ETL` | 10 |
    | `sampling_method` | `'pd'` (Poisson disc), `'caipi'`, `'ticaipi'` or `'rand'` | `'pd'` |

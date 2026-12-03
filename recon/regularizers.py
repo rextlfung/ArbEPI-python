@@ -42,6 +42,50 @@ def _reg_weights(
     return lambdas
 
 
+def noise_floors(
+    blocks, op_scale: float, shape: tuple[int, int, int], patch_sizes: list[tuple[int, int, int]],
+    seed: int = 0, percentile: float = 99.0,
+) -> list[float]:
+    """Monte Carlo noise floor of each scale: the largest singular value that unit-variance
+    white k-space noise alone produces in a patch of A^H n.
+
+    blocks: the per-frame encoding operators (a BlockDiagonal's .A), op_scale the factor the
+    solver applies to them (1/sigma1A when the operator is normalized). For a local scale the
+    floor is the `percentile` over the non-overlapping patches that see any signal support of
+    each patch's top singular value, as in Ong & Lustig's weights, which are the expected top
+    singular value of a unit-variance Gaussian patch, but measured through the real masks, coil
+    maps and (with --B0) field map; for a whole-volume scale, the top singular value of the
+    whole matrix. One adjoint per frame plus one pass of patch SVDs; seeded, so a run's
+    lambdas are reproducible. Nuclear-norm theory asks for lambda >= 2 x this noise term
+    (Negahban & Wainwright, Ann. Stat. 2011, doi:10.1214/10-AOS850, Theorem 1)."""
+    Nx, Ny, Nz = shape
+    Nt = len(blocks)
+    dev = blocks[0].idx.device
+    g = torch.Generator(device=dev).manual_seed(seed)
+    Xn = torch.empty((Nx, Ny, Nz, Nt), dtype=torch.complex64, device=dev)
+    for t, B in enumerate(blocks):
+        n = torch.complex(torch.randn(B.size_out, generator=g, device=dev),
+                          torch.randn(B.size_out, generator=g, device=dev)) / math.sqrt(2)
+        Xn[..., t] = B.adjoint(n) * op_scale
+    del n
+    floors = []
+    for ps in patch_sizes:
+        if all(p >= m for p, m in zip(ps, shape)):
+            M = Xn.reshape(-1, Nt)
+            floors.append(float(torch.linalg.eigvalsh((M.mH @ M).to(torch.complex128))[-1].sqrt()))
+            continue
+        starts, ps2 = _all_patch_starts(shape, ps, ps)
+        chunk = _chunk_size_for_budget(ps2, Nt, Xn.element_size(), _DEFAULT_SVD_CHUNK_BYTES, dev)
+        tops = []
+        for i in range(0, len(starts), chunk):
+            P = _gather_patch_chunk(Xn, starts[i : i + chunk], ps2)
+            keep = P.abs().amax(dim=(1, 2)) > 0
+            if bool(keep.any()):
+                tops.append(_svd(P[keep], vals_only=True)[:, 0].double().cpu())
+        floors.append(float(torch.quantile(torch.cat(tops), percentile / 100)))
+    return floors
+
+
 def _patch_starts(n: int, patch: int, stride: int) -> list[int]:
     nsteps = -(-(n - patch) // stride)  # ceil division
     starts = [min(i * stride, n - patch) for i in range(nsteps + 1)]
@@ -372,6 +416,7 @@ class MultiScaleLowRank:
         img_shape: tuple[int, int, int, int],
         lambda_global: float = 1.0,
         cycle_spin_seed: int | None = None,
+        lambdas: list[float] | None = None,
     ):
         assert len(patch_sizes) == len(strides), "one stride per patch size"
         Nx, Ny, Nz, Nt = img_shape
@@ -384,7 +429,9 @@ class MultiScaleLowRank:
         self.patch_sizes = [tuple(p) for p in patch_sizes]
         self.strides = [tuple(s) for s in strides]
         self.Nscales = len(patch_sizes)
-        self.lambdas = _reg_weights(
+        if lambdas is not None and len(lambdas) != self.Nscales:
+            raise ValueError(f"{len(lambdas)} lambdas for {self.Nscales} scales")
+        self.lambdas = list(lambdas) if lambdas is not None else _reg_weights(
             self.patch_sizes, Nt, Nx * Ny * Nz, lambda_global, shape=(Nx, Ny, Nz)
         )
         self.synthesis = SumScales(img_shape, self.Nscales)

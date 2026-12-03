@@ -67,8 +67,9 @@ The B0 map in preprocessing needs `julia` on `PATH` and, once,
   which `ArbEPI` writes (`main.py` does it in order).
 - **`scan_info.mat` is HDF5 (v7.3).** Read it with `hdf5storage.loadmat` or `h5py`, not
   `scipy.io.loadmat`.
-- **Warm-up frames stay in the data.** `n_frames_discard` only records how many there
-  are: leave them out with `recon.sense --frames`, or drop them once, in
+- **Warm-up frames stay in the k-space.** `n_frames_discard` records how many there
+  are, and `recon.sense` starts after them (`--include-warmup` keeps them).
+  `recon.rss` reconstructs every frame; drop them from its output once, in
   `postprocess` or `analyze` (`--n-discard`).
 - **`uv sync` is exact**: it removes whatever the extras you name don't include. So
   `uv run pytest` after a bare `uv sync` fails with `No module named 'numpy'`.
