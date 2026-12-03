@@ -289,6 +289,7 @@ def validate(fn_ksp: str, fn_smaps: str, fn_julia_mat: str) -> bool:
         conv_tol=float(ref["conv_tol"]),
         lambda_global=float(ref["lambda_global"]),
         cycle_spin_seed=None,  # Julia's patch grid is fixed
+        unshrink=False,  # nor does it refit
     )
 
     ok = True

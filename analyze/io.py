@@ -75,27 +75,49 @@ def volume_tr_from_sidecar(path_h5: str) -> float | None:
     with open(fn) as f:
         tr = json.load(f).get("volume_tr")
     return None if tr is None else float(tr)
+IMAGES = ("X_recon", "X_recon_shrunk")
+
+
+def split_image(path: str) -> tuple[str, str]:
+    """'<file>.h5' or '<file>.h5::<image>' -> (file, image). image: X_recon (the
+    reconstruction; for --reg mslr, unshrunk by default) or X_recon_shrunk (an mslr
+    reconstruction before recon.unshrink refit its singular values)."""
+    fn, _, image = path.partition("::")
+    image = image or "X_recon"
+    if image not in IMAGES:
+        raise ValueError(f"{path}: image must be one of {IMAGES}")
+    return fn, image
 
 
 def read_recon(path: str, scales: tuple = ("sum",), n_discard: int = 0,
                voxel_size_mm: tuple[float, float, float] | None = None) -> Recon:
-    """Load the series to analyze. scales: 'sum', 'all' (the sum and every
-    component), or any mix of 'sum' and component indices; labels are 'sum' and
-    'scale<i>'."""
+    """Load the series to analyze. path: a recon .h5, or '<file>.h5::X_recon_shrunk'
+    for an mslr reconstruction's image before unshrinking (split_image). scales:
+    'sum', 'all' (the sum and every component), or any mix of 'sum' and component
+    indices; labels are 'sum' and 'scale<i>'."""
+    path, image = split_image(path)
+    comps = "X" if image == "X_recon" else "X_shrunk"
     with h5py.File(path, "r") as f:
         frames = slice(n_discard, None)
-        X_recon = read_frames(f["X_recon"], frames)
+        X_recon = read_frames(f[image], frames)
         mag = np.abs(X_recon)
-        has_scales = "X" in f and f["X"].ndim == 5
-        n_scales = f["X"].shape[4] if has_scales else 1
+        has_scales = comps in f and f[comps].ndim == 5
+        n_scales = f[comps].shape[4] if has_scales else (f["X"].shape[4] if "X" in f
+                                                         and f["X"].ndim == 5 else 1)
+        # one-scale mslr run, image before unshrinking: its component is the image itself
+        single_shrunk = (not has_scales and image != "X_recon" and n_scales == 1
+                         and "X" in f and f["X"].ndim == 5)
         want = list(scales)
         if "all" in want:  # a file without components has only the sum
-            want = ["sum", *(range(n_scales) if has_scales else ())]
+            want = ["sum", *(range(n_scales) if has_scales or single_shrunk else ())]
         series: dict[str, NDArray] = {}
         phi = None
         for s in want:
             if s == "sum":
                 series["sum"] = mag.astype(np.float32, copy=False)
+                continue
+            if single_shrunk and int(s) == 0:
+                series["scale0"] = mag.astype(np.float32, copy=False)  # one scale: the image itself
                 continue
             if not has_scales:
                 raise ValueError(f"{path} has no per-scale components (not an mslr run)")
@@ -105,7 +127,7 @@ def read_recon(path: str, scales: tuple = ("sum",), n_discard: int = 0,
             if phi is None:
                 m = X_recon.mean(axis=3)
                 phi = m / np.maximum(np.abs(m), 1e-30)
-            comp = read_frames(f["X"], frames, scale=s)  # just this component
+            comp = read_frames(f[comps], frames, scale=s)  # just this component
             series[f"scale{s}"] = (comp * np.conj(phi)[..., None]).real.astype(np.float32)
     mean_signal = mag.mean(axis=3).astype(np.float32)
     if voxel_size_mm is None:

@@ -95,12 +95,15 @@ def test_cli_writes_corrected_recon(moved, tmp_path):
     with h5py.File(src, "w") as f:
         f["X_recon"] = series.astype(np.complex64)
         f["X"] = np.stack([series, 0 * series], axis=4).astype(np.complex64)
+        f["X_recon_shrunk"] = (0.5 * series).astype(np.complex64)  # mslr before unshrinking
     main(["--recon", src, "--out", out, "--method", "python", "--ref", "0",
           "--voxel-size", "3", "3", "3"])
     with h5py.File(out, "r") as f:
         assert f["X_recon"].shape == series.shape and f["X"].shape == series.shape + (2,)
         assert f["motion/params"].shape == (4, 6)
         got = np.abs(f["X_recon"][()])
+        # the shrunk image gets the same transforms (resampling is linear)
+        assert np.allclose(f["X_recon_shrunk"][()], 0.5 * f["X_recon"][()], atol=1e-4)
     assert np.linalg.norm(got[..., 1:] - got[..., :1]) < 0.35 * np.linalg.norm(
         series[..., 1:] - series[..., :1])
     assert (tmp_path / "r_mc_recon.par").exists()

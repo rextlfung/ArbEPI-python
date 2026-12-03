@@ -382,7 +382,9 @@
 <text x="585" y="2867" class="t-text">proximal gradient; the prox is</text>
 <text x="585" y="2883" class="t-text">singular-value soft-thresholding of</text>
 <text x="585" y="2899" class="t-text">each patch. --mom fpgm or pgm</text>
-<text x="585" y="2915" class="t-text">also available</text>
+<text x="585" y="2915" class="t-text">also available. Then unshrink.py</text>
+<text x="585" y="2931" class="t-text">refits the kept singular values to</text>
+<text x="585" y="2947" class="t-text">the data (--no-unshrink to skip)</text>
 <path d="M549 2916 H567" class="flow" marker-end="url(#ah)"/>
 <rect x="55" y="2048" width="760" height="993" rx="8" class="group rec"/>
 <path d="M435 3041 V3079" class="flow" marker-end="url(#ah)"/>

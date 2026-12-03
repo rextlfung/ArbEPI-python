@@ -11,7 +11,7 @@ from numpy.typing import NDArray
 
 from analyze import glm, mask
 from analyze.design import ExperimentParams, build_design_matrix, contrast_vector
-from analyze.io import read_recon, save_stat_nifti
+from analyze.io import read_recon, save_stat_nifti, split_image
 
 
 @dataclass
@@ -46,13 +46,15 @@ def analyze_recon(path: str, params: ExperimentParams, scales: tuple = ("sum",),
     keep_series: also keep each masked series, in percent of the summed image's
     mean signal, on Maps.series_psc (for analyze.compare)."""
     rec = read_recon(path, scales=scales, n_discard=params.n_discard, voxel_size_mm=voxel_size_mm)
+    path, image = split_image(path)
     nt = next(iter(rec.series.values())).shape[-1]
     brain = _resolve_brain(brain, rec, bet_frac)
     base = rec.mean_signal[brain]
 
     X, names = build_design_matrix(params, nt)
     c = contrast_vector(params, names)
-    tag = tag or os.path.splitext(os.path.basename(path))[0]
+    tag = tag or os.path.splitext(os.path.basename(path))[0] + (
+        "_shrunk" if image == "X_recon_shrunk" else "")
     out: dict[str, Maps] = {}
     summary = {"file": path, "tr": params.tr, "n_frames": nt, "n_discard": params.n_discard,
                "design": names, "contrast": c.tolist(), "ar1": ar1,

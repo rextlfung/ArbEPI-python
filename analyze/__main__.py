@@ -21,6 +21,8 @@ from analyze.run import analyze_recon
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(prog="python -m analyze", description=__doc__.split("\n\n")[0])
     ap.add_argument("--recon", required=True, help="<name>_recon.h5 from recon.sense")
+    ap.add_argument("--image", choices=["X_recon", "X_recon_shrunk"], default="X_recon",
+                    help="X_recon_shrunk: an mslr recon's image before unshrinking")
     ap.add_argument("--tr", type=float, default=None,
                     help="volume TR (s); default: the recon's .json sidecar (volume_tr)")
     ap.add_argument("--onsets", type=float, nargs="+", required=True, help="task block onsets (s)")
@@ -47,7 +49,8 @@ def main(argv=None) -> None:
     if a.tr is None:
         ap.error(f"--tr: no volume_tr in the .json next to {a.recon}; give the volume TR (s)")
 
-    maps = analyze_recon(a.recon, params_from_args(a), scales=tuple(a.scales), brain=a.mask,
+    path = a.recon if a.image == "X_recon" else f"{a.recon}::{a.image}"
+    maps = analyze_recon(path, params_from_args(a), scales=tuple(a.scales), brain=a.mask,
                          out_dir=a.out, ar1=not a.no_ar1, q=a.q, tag=a.tag,
                          voxel_size_mm=a.voxel_size, bet_frac=a.bet_frac)
     for label, m in maps.items():

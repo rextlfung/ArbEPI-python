@@ -161,3 +161,20 @@ def test_tr_defaults_to_the_recons_volume_tr(recon_file, tmp_path):
                   "--out", str(tmp_path / "maps")])
     summary = json.load(open(next((tmp_path / "maps").glob("*_summary.json"))))
     assert summary["tr"] == TR
+
+
+def test_read_recon_reads_the_shrunk_image(tmp_path):
+    """'<file>::X_recon_shrunk' reads an mslr recon's image before unshrinking, and its
+    components from X_shrunk (or, with one scale, the image itself)."""
+    fn = str(tmp_path / "u_recon.h5")
+    rng = np.random.default_rng(1)
+    a = (rng.standard_normal(SHAPE + (6,)) + 1j).astype(np.complex64)
+    with h5py.File(fn, "w") as f:
+        f["X_recon"] = 2 * a
+        f["X"] = (2 * a)[..., None]
+        f["X_recon_shrunk"] = a
+    plain, shrunk = read_recon(fn, scales=("all",)), read_recon(fn + "::X_recon_shrunk", scales=("all",))
+    assert np.allclose(plain.series["sum"], 2 * shrunk.series["sum"])
+    assert np.allclose(shrunk.series["scale0"], np.abs(a))
+    with pytest.raises(ValueError, match="image must be"):
+        read_recon(fn + "::X")

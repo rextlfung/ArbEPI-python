@@ -64,6 +64,9 @@ def main(argv=None) -> None:
             ap.error(f"--ref {ref}: only {f['X_recon'].shape[3] - a.n_discard} frames")
         X_recon = read_frames(f["X_recon"], slice(a.n_discard, None))
         X = read_frames(f["X"], slice(a.n_discard, None)) if "X" in f and f["X"].ndim == 5 else None
+        # mslr with unshrink: the image before unshrinking, corrected with the same transforms
+        shrunk = {k: read_frames(f[k], slice(a.n_discard, None))
+                  for k in ("X_recon_shrunk", "X_shrunk") if k in f}
 
     # The deGRE brain mask depends on the deGRE alone, so it is estimated (BET is a
     # subprocess or numpy) while the series is registered; only its registration
@@ -89,6 +92,10 @@ def main(argv=None) -> None:
     if X is not None:
         comps = np.stack([apply_transforms(X[..., s], res.matrices, vox, a.order)
                           for s in range(X.shape[4])], axis=4)
+    for k, v in shrunk.items():
+        shrunk[k] = (apply_transforms(v, res.matrices, vox, a.order) if v.ndim == 4 else
+                     np.stack([apply_transforms(v[..., s], res.matrices, vox, a.order)
+                               for s in range(v.shape[4])], axis=4))
     pool.shutdown(wait=False)
     mask = None
     if pending_mask is not None:
@@ -101,11 +108,14 @@ def main(argv=None) -> None:
             print(f"deGRE -> EPI registration: mask moved {shift:.2f} mm, mask {n0} -> {int(mask.sum())} voxels")
         series = apply_brain_mask(series, mask)
         comps = apply_brain_mask(comps, mask) if comps is not None else None
+        shrunk = {k: apply_brain_mask(v, mask) for k, v in shrunk.items()}
         print(f"brain mask: {mask.sum() * np.prod(mvox) / 1e3:.0f} cm3 from {a.brain_mask_from}")
     with h5py.File(a.out, "w") as f:
         f.create_dataset("X_recon", data=series)
         if comps is not None:
             f.create_dataset("X", data=comps)
+        for k, v in shrunk.items():
+            f.create_dataset(k, data=v)
         if mask is not None:
             f.create_dataset("brain_mask", data=mask.astype(np.uint8))
             if xfm is not None:

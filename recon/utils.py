@@ -222,6 +222,10 @@ def save_result(
     with h5py.File(f"{fn_base}.h5", "w") as f:
         f.create_dataset("X_recon", data=X_recon_np)
         f.create_dataset("X", data=result.X.detach().cpu().numpy())
+        if result.X_recon_shrunk is not None:  # mslr with unshrink: the solver's own solution
+            f.create_dataset("X_recon_shrunk", data=result.X_recon_shrunk.detach().cpu().numpy())
+        if result.X_shrunk is not None:
+            f.create_dataset("X_shrunk", data=result.X_shrunk.detach().cpu().numpy())
         f.create_dataset("dc_costs", data=np.asarray(result.dc_costs))
         f.create_dataset("reg_costs", data=np.asarray(result.reg_costs))
         f.create_dataset("restarts", data=np.asarray(result.restarts, dtype=bool))

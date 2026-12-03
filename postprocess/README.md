@@ -11,7 +11,8 @@ uv run python -m postprocess --recon <name>_recon.h5 --out <name>_mc_recon.h5 \
 ```
 
 The output has the layout `analyze/` reads (`X_recon`, plus every per-scale
-component `X` of an `mslr` run, all resampled with the same transforms), so
+component `X` of an `mslr` run and its image before unshrinking, `X_recon_shrunk`
+/ `X_shrunk`, all resampled with the same transforms), so
 `python -m analyze --recon <name>_mc_recon.h5 ...` works unchanged. It also
 holds `motion/{matrices,params,ref,framewise_displacement_mm}`, and `<out>.par` has one
 line per frame: rx ry rz (rad), tx ty tz (mm), about the volume center. Framewise

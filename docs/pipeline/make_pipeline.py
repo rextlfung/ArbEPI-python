@@ -687,7 +687,8 @@ def draw(d):
                    'patch grid shifted randomly each iteration')],
          [('title', 'POGM with restart'), ('mono', 'solvers.pogm_restart'),
           ('para', 'proximal gradient; the prox is singular-value soft-thresholding of each '
-                   'patch. --mom fpgm or pgm also available')]),
+                   'patch. --mom fpgm or pgm also available. Then unshrink.py refits the '
+                   'kept singular values to the data (--no-unshrink to skip)')]),
     ]
     y = head_y + 14
     for (a_lines, a_opt), (r_lines, s_lines) in zip(operators, regularizers):
