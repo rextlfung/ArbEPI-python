@@ -6412,7 +6412,8 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
     had a lab path as its default root; `analyze*`/`postprocess*` were not in
     the installed packages, so `import recon.sense` failed outside the repo.
 
-- [ ] **271. Left open by the onboarding review (item 270).**
+- [x] **271. Left open by the onboarding review (item 270).** Decided 2026-12-02 by
+  the user and done (item 272), except (j).
   (a) `finalize_sequence` writes a `.seq` whose `check_timing` failed, and
   `main.py` exits 0 and would go on to `--ge`: raise instead? (b) `run_sense`'s
   `mom` default is `fpgm`, the command line's `pogm`; aligning them changes the
@@ -6429,3 +6430,21 @@ forward from an earlier pass. The previous baseline (2026-09-24, against
   (i) `python -m analyze` has no way to read the TR from the files. (j) `recon/demo.ipynb`'s
   settings cell and CLI list were edited without re-running it (the GPU was busy);
   its saved outputs are the earlier ones.
+
+- [x] **272. The decisions on item 271 (2026-12-02, user).**
+  (a) A failed timing check no longer writes the `.seq`: `TimingCheckError` carries
+  the sequence for inspection, `plot_timing_error` draws the first failing block,
+  and `main.py` saves that plot. (b) `run_sense` and the command line share one
+  default: the GPU, then the CPU, each with POGM, then FPGM, then PGM, falling back
+  on running out of memory, reusing a measured sigma1A. (c) The recon `.h5` drops
+  `omega` (a (Nx, Ny, Nz, Nt) bool mask, one byte per element: 420 MB for 516 frames
+  of 136 x 136 x 44, though kx is always fully sampled). (d) `ge/validate_pns.py`
+  and `ge/validate_against_matlab.py` deleted (git history). (e) SNAKE-fMRI removed
+  with the ideal mode (`ideal.py`, `engine.py`, `sampler.py`, `handlers.py`,
+  `export.py`, `tests/test_simulate_fmri.py`); `phantom.py` loads BrainWeb with
+  brainweb-dl itself and resamples with scipy, and a small session of each phantom
+  came out identical in all 62 datasets before and after. (f) The gridding functions
+  default to `'spline'`. (g) The one-TR plot labels TE from the RF center. (h) The
+  pipeline diagram shows `analyze.compare`, `report` and `score`. (i) `preprocess`
+  records `volume_tr`, `recon` copies it into the `.json`, and `analyze`/`compare`
+  use it when `--tr` is not given.

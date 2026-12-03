@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 
 torch = pytest.importorskip('torch')
-pytest.importorskip('snake')
+pytest.importorskip('torch')
 
 from simulate_fmri import forward  # noqa: E402
 

@@ -14,7 +14,7 @@ step also has a notebook of its own.
 | 4 | **Preprocess** | `python -m preprocess.batch_preprocess <datdir> <seq> ...` | one `<seq>_preprocessed.h5` per EPI run: k-space, sensitivity and B0 maps | {doc}`demo <_notebooks/preprocess_demo>` | {doc}`preprocess` |
 | 5 | **Reconstruct** | `python -m recon.sense <datdir> <seq> ...` (or `recon.rss` for a first look) | `<seq>_recon.h5`, `.nii.gz`: the image series | {doc}`demo <_notebooks/recon_demo>`, {doc}`your data <_notebooks/recon_custom_demo>` | {doc}`recon` |
 | 6 | **Motion-correct and mask** (optional) | `python -m postprocess --recon ... --out ... --brain-mask-from <seq>_preprocessed.h5` | the corrected series, motion parameters, a brain mask | {doc}`demo <_notebooks/analyze_demo>` | {doc}`postprocess` |
-| 7 | **Analyze** | `python -m analyze --recon ... --tr ... --onsets ...` | t, z and percent-change maps | {doc}`demo <_notebooks/analyze_demo>` | {doc}`analyze` |
+| 7 | **Analyze** | `python -m analyze --recon ... --onsets ... --duration ...` | t, z and percent-change maps | {doc}`demo <_notebooks/analyze_demo>` | {doc}`analyze` |
 
 You can enter at any step: step 5 reads k-space from anywhere
 ({doc}`your own data <_notebooks/recon_custom_demo>`), and steps 6 and 7 only need a
@@ -54,7 +54,8 @@ The B0 map in preprocessing needs `julia` on `PATH` and, once,
 
 - **`volume_tr`, `TR` and `--tr`.** A volume takes `Nshots` excitations.
   `params.TR` is the time per shot (about 50 ms), `volume_tr` the time per volume
-  (about 0.5 s). `analyze --tr` and `recon --volume-tr` mean the volume.
+  (about 0.5 s). `analyze --tr` and `recon --volume-tr` mean the volume; both
+  default to the one the files record.
 - **`R`, `ETL` and the matrix go together.** `floor(Ny*Nz/R)` must be a multiple
   of `ETL`; the error names values that work.
 - **`TE` and `volume_tr` are lengthened, not rejected**, when the hardware can't

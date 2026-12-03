@@ -367,7 +367,7 @@ def generate_arbepi(omegas: np.ndarray, params: Params, seqname: str = 'ArbEPI')
     )
 
     # Write Pulseq .seq file
-    finalize_sequence(seq, params, seqname, params.fov)
     print(_summary(params, seqname, te_nominal_echo, gro_dur, min_te, min_tr))
+    finalize_sequence(seq, params, seqname, params.fov)
 
     return seq

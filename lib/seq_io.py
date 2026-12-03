@@ -15,20 +15,46 @@ def scan_info_path(params: Params) -> str:
     return os.path.join(params.output_dir, 'scan_info.mat')
 
 
+def _describe(err) -> str:
+    """One line of pypulseq's check_timing report."""
+    try:
+        return (f'block {err.block}: {err.event} {err.field} = {err.value:.6g} '
+                f'({err.error_type}, {err.raster})')
+    except AttributeError:
+        return str(err)
+
+
+class TimingCheckError(RuntimeError):
+    """A sequence failed pypulseq's timing check, so its .seq was not written. The
+    sequence itself is `seq`, to inspect: plot.plotting.plot_timing_error(e.seq,
+    e.report) draws the first failing block, e.seq.plot(time_range=...) any part;
+    `report` is check_timing's listing."""
+
+    def __init__(self, seqname: str, report, seq: pp.Sequence):
+        self.seqname, self.report, self.seq = seqname, report, seq
+        report = list(report)
+        listing = '\n'.join(_describe(r) for r in report[:10])
+        more = f'\n... ({len(report)} in all)' if len(report) > 10 else ''
+        super().__init__(
+            f'{seqname}: the timing check failed, so {seqname}.seq was not written. The sequence '
+            'is this exception\'s `seq`, to plot or inspect (`except TimingCheckError as e: '
+            f'plot.plotting.plot_timing_error(e.seq, e.report)`). First errors:\n{listing}{more}'
+        )
+
+
 def finalize_sequence(
     seq: pp.Sequence, params: Params, seqname: str, fov, write: bool = True, verbose: bool = True
 ) -> bool:
     """check_timing (printing the verdict), set the FOV and Name definitions and write
-    `<output_dir>/<seqname>.seq`. Returns whether the timing check passed."""
+    `<output_dir>/<seqname>.seq`. Returns whether the timing check passed; with
+    write=True a failed check raises TimingCheckError instead of writing the file."""
     ok, error_report = seq.check_timing()
     if verbose:
-        if ok:
-            print('Timing check passed successfully')
-        else:
-            print('Timing check failed! Error listing follows:')
-            print(error_report)
+        print('Timing check passed successfully' if ok else 'Timing check failed!')
     seq.set_definition('FOV', fov)
     seq.set_definition('Name', seqname)
+    if write and not ok:
+        raise TimingCheckError(seqname, error_report, seq)
     if write:
         os.makedirs(params.output_dir, exist_ok=True)
         seq.write(os.path.join(params.output_dir, f'{seqname}.seq'))

@@ -54,8 +54,8 @@ def test_oephase_estimate_and_correction_share_a_pixel_frame(nx):
     # Ramp-sampled data: forward NUFFT of each echo's profile at the kx samples.
     ksp = np.moveaxis(sigpy.nufft(np.moveaxis(img, 0, -1), (kx * fov_cm)[:, None]), -1, 0)
 
-    a, _ = compute_oephase(ksp, kx, kx, nx, fov_cm)
-    corrected = epiphasecorrect(rampsampepi2cart(ksp, kx, kx, nx, fov_cm), a)
+    a, _ = compute_oephase(ksp, kx, kx, nx, fov_cm, grid_method='nufft')  # odd nx: no spline
+    corrected = epiphasecorrect(rampsampepi2cart(ksp, kx, kx, nx, fov_cm, method='nufft'), a)
 
     # Re-estimate the odd/even mismatch on the corrected data, in
     # epiphasecorrect's own image frame: it must be gone.

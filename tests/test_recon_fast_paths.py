@@ -195,7 +195,7 @@ def test_mslr_solver_reuses_the_forward_product_and_matches_the_plain_loop():
         omega[..., it].view(-1)[flat[k:]] = False
     A = build_sense(smaps, omega)
     ksp = complex_randn(k, Nc, Nt, seed=2)
-    common = dict(omega=omega, R=2.0, sigma1A=1.0)
+    common = dict(R=2.0, sigma1A=1.0)
     shape, patch, stride = (Nx, Ny, Nz, Nt), [(3, 3, 2)], [(3, 3, 2)]
 
     calls = {"fwd": 0}

@@ -27,6 +27,7 @@ from scipy import stats
 
 from analyze import glm
 from analyze.design import ExperimentParams
+from analyze.io import volume_tr_from_sidecar
 from analyze.run import Maps, analyze_recon
 
 
@@ -206,7 +207,8 @@ def main(argv=None) -> None:
                                  description=__doc__.split("\n\n")[0])
     ap.add_argument("--recon", nargs="+", required=True, metavar="LABEL=PATH",
                     help="reconstructions to compare, as label=<name>_recon.h5")
-    ap.add_argument("--tr", type=float, required=True)
+    ap.add_argument("--tr", type=float, default=None,
+                    help="volume TR (s); default: the first recon's .json sidecar")
     ap.add_argument("--onsets", type=float, nargs="+", required=True)
     ap.add_argument("--duration", type=float, nargs="+", required=True)
     ap.add_argument("--n-discard", type=int, default=0)
@@ -222,6 +224,9 @@ def main(argv=None) -> None:
     ap.add_argument("--out", required=True)
     a = ap.parse_args(argv)
     recons = dict(r.split("=", 1) for r in a.recon)
+    a.tr = a.tr or volume_tr_from_sidecar(next(iter(recons.values())))
+    if a.tr is None:
+        ap.error("--tr: no volume_tr in the first recon's .json; give the volume TR (s)")
     compare_recons(recons, params_from_args(a), scales=tuple(a.scales), brain=a.mask, out_dir=a.out, ar1=not a.no_ar1,
                    top_percent=a.top_percent, stat=a.stat, threshold=a.threshold,
                    peak_source=a.peak_source)

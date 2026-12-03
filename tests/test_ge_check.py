@@ -5,7 +5,7 @@ rather than read from output/ -- output/ is gitignored, so reading from it
 meant these tests silently skipped on every fresh checkout/CI run.
 
 Numerical correctness of the underlying algorithms is validated against
-real MATLAB output separately (ge/validate_pns.py, ge/acoustics.py's
+real MATLAB output separately (with scripts since removed, in git history; ge/acoustics.py's
 module docstring, and CLAUDE.md's PNS finding) -- this only checks the
 pipeline runs and returns sane values on real sequences, since that
 cross-check needs a local MATLAB install this suite can't assume.
