@@ -55,3 +55,27 @@
   4. Until then, for phantom stability tests, run with `FatsatParams.enabled=False`.
      Discard at least 3 s of leading frames (measured T1 approach ~2.3 s to
      within 0.1%); the `discard_duration` default is still 0.
+- **SASS (parked 2026-12-03).** Mathew, Eed, Klassen, Oran, Everling & Menon,
+  "Stimulus-modulated approach to steady state (SASS)", *Nature Methods* 23:216–224
+  (2026), doi:10.1038/s41592-025-02902-0 (code: https://osf.io/p9x8k/): silent
+  acquisition-free periods (≥ ~4 × T1 of gray matter, 8 s in the paper) fully
+  recover the magnetization before each acquisition block, a stimulus in the silent
+  period puts the BOLD peak in the block's first, high-tSNR volumes, and each block
+  position is z-scored against the baseline blocks; up to ~50% fewer trials at
+  9.4 T (2D EPI, TR 1 s, 50°), less at 3 T (TR 1 s, 62°). Looked at for this
+  sequence and put on hold (user decision). What was done: `simulate_fmri`'s
+  optional approach to steady state (`transient.py`, PR #74, the paper's eq. 1 with
+  uneven gaps allowed), and one experiment in
+  `/StorageRAID/rexfung/20261203sim_transient/` (README there): the 20261006tap
+  2.4 mm radial R 10 protocol (9 shots of 54 ms per 0.485 s frame, 16.4°), 40
+  frames simulated from rest vs at steady state, real preprocessing, B0 CG-SENSE.
+  Findings: frame 0 is 1.91× brighter (gray-matter model 1.77×), frame 1 1.46×,
+  frame 2 1.25×, steady by frame 3 (~1.5 s), against the paper's 8–10 s; the
+  signal change between a frame's shots adds 7.6 points of error to frame 0
+  (26.6 → 34.2% against its own truth), 1.4 to frame 1, ≤ 0.7 after. So the
+  high-signal window is about 2–3 frames and its brightest frame is partly
+  artifact. Not done, if this is reopened: silent periods and SASS stimulus timing
+  in the simulator, SASS vs steady state at matched scan time with per-position
+  z-scoring (`analyze/`), a smaller flip angle or fewer shots per frame to lengthen
+  the window, a per-shot Bloch signal factor in the reconstruction's operator for
+  frame 0, and the sequence's silent periods.
