@@ -411,3 +411,26 @@ def test_degre_maps_land_where_the_epi_puts_the_object():
     off_mm = (ndimage.center_of_mass(resized**2) - expected) * voxel * 1e3
     assert np.abs(off_mm).max() < 0.1
 
+
+
+def test_approach_to_steady_state_starts_high_and_settles(tmp_path):
+    """With approach_to_steady_state, the first excitations of a run from rest carry more signal
+    than the steady state the rest of the run has; later ones match the steady-state run."""
+    scan_info, _ = make_scan_info(tmp_path / 'seq', n_frames=6, n_shots=3, r=8)
+    runs = {}
+    for flag in (False, True):
+        cfg = small_cfg(b0_scale=0.0, noise=0.0, physio=None, activation=False,
+                        approach_to_steady_state=flag)
+        paths = session.simulate_session(scan_info, str(tmp_path / f'out{flag}'), anatomy=anatomy(),
+                                         cfg=cfg, device='cpu')
+        epi = pre_utils.read_archive(paths['epi'])  # (Nfid, Nc, n_exc * ETL)
+        runs[flag] = np.abs(epi).reshape(*epi.shape[:2], -1, 8).sum(axis=(0, 1, 3))  # per excitation
+        with h5py.File(paths['truth'], 'r') as f:
+            assert bool(f['truth'].attrs['approach_to_steady_state']) is flag
+            names = list(f['truth/modes'].attrs['names']) if 'modes' in f['truth'] else []
+        assert any(n.startswith('transient_') for n in names) is flag
+    ratio = runs[True] / runs[False]
+    assert ratio[0] > 1.3  # fully relaxed: well above steady state
+    frames = ratio.reshape(6, 3).mean(axis=1)  # shots sample different k: compare frames
+    assert np.all(np.diff(frames) < 0)  # settling toward steady state
+    assert ratio[-1] - 1 < 0.2 * (ratio[0] - 1)  # most of the way there after 18 excitations

@@ -36,6 +36,9 @@ What goes into the data (forward.py has the signal equation):
   cortex and both hand motor areas, each responding with the canonical HRF
   after its own delay, at 3% of the signal; and physiological noise
   (physio.py). All updated at every excitation.
+- optionally (SessionConfig.approach_to_steady_state), the approach to steady
+  state of a run that starts from fully relaxed magnetization (transient.py);
+  by default every excitation is at steady state.
 
 The phantom (BrainWeb tissue maps, or an analytic one) is phantom.py's.
 """
@@ -71,6 +74,7 @@ from .phantom import Anatomy, Prop, brainweb_anatomy, ellipsoid_anatomy, ellipso
 from .physio import PhysioConfig, physio
 from .protocol import load_protocol
 from .task import MOTOR_DELAY_S, VISUAL_DELAY_S, block_paradigm, bold_response
+from .transient import transient_modes
 
 # Thermal noise: the standard deviation of a raw ADC sample of one coil is
 #   noise * THERMAL_NOISE / (voxel volume [mm^3] * sqrt(N voxels * dwell [s]))
@@ -146,6 +150,9 @@ class SessionConfig:
     activations: tuple[Activation, ...] = DEFAULT_ACTIVATIONS  # one per region
     slab_tbw: float = 8.0  # sets the width of the slab profile's edges
     readout_order: int = 2  # Taylor order of the evolution during a readout
+    # True: the run starts from fully relaxed magnetization and approaches the spoiled
+    # steady state over its first excitations (transient.py); False: steady state throughout
+    approach_to_steady_state: bool = False
     seed: int = 0
 
 
@@ -185,6 +192,7 @@ class _Scan:
     tissues: dict[str, torch.Tensor]
     affine: NDArray  # fine grid, voxel-to-world mm
     labels: tuple[str, ...]
+    flip: torch.Tensor  # (X, Y, Z) flip angle of the spins, rad
 
 
 def _build_scan(
@@ -244,7 +252,7 @@ def _build_scan(
             ramp = np.exp(-2j * np.pi * off * grid.coords(a) / grid.fov[a]).astype(np.complex64)
             smaps = smaps * ramp.reshape([-1 if i == a else 1 for i in range(3)])[None]
     spins = Spins(mag=mag, r2s=r2s, b0=b0, smaps=torch.as_tensor(smaps, device=device))
-    return _Scan(grid, spins, dict(zip(labels, masks)), affine, labels)
+    return _Scan(grid, spins, dict(zip(labels, masks)), affine, labels, flip)
 
 
 def t1w_image(scan: _Scan, props: NDArray) -> torch.Tensor:
@@ -436,6 +444,14 @@ def simulate_session(
             seed=cfg.seed + 1, cfg=cfg.physio,
         )
         modes += p_modes
+    if cfg.approach_to_steady_state:
+        props = anatomy.phantom.props
+        present = np.array([bool(scan.tissues[lab].any()) for lab in scan.labels])
+        t_modes = transient_modes(t_exc, tr_shot, scan.flip, props[:, Prop.T1] / 1e3,
+                                  scan.labels, present)
+        print(f'approach to steady state: {len(t_modes)} modes over '
+              f'{int(present.sum())} tissues')
+        modes += t_modes
 
     n_pairs = etl // 2
     readout = epi_readout(
@@ -516,6 +532,7 @@ def simulate_session(
         g.create_dataset('noise_covariance', data=psi)
         g.create_dataset('oe_phase', data=np.stack([readout.phase[1::2],
                                                     np.full(n_pairs, cfg.oe_linear)], axis=1))
+        g.attrs['approach_to_steady_state'] = cfg.approach_to_steady_state
         g.attrs.update(delay=cfg.delay, sigma_raw=sigma, snr0=snr0, gridding_noise_gain=eta,
                        TE=te, tr_shot=tr_shot, fa=protocol.fa_deg, grid_factor=grid.g,
                        b0_scale=cfg.b0_scale, isocenter_mm=iso_mm)
@@ -667,6 +684,8 @@ def _cli() -> None:
     p.add_argument('--block-on', type=float, default=20.0, help='task duration, s')
     p.add_argument('--block-off', type=float, default=20.0, help='rest duration, s')
     p.add_argument('--onset', type=float, default=0.0, help='start of the first task block, s')
+    p.add_argument('--approach-to-steady-state', action='store_true',
+                   help='start the run from fully relaxed magnetization (default: steady state)')
     p.add_argument('--seed', type=int, default=0)
     p.add_argument('--device', default=None, help='default: cuda if available, else cpu')
     p.add_argument('--preprocess', action='store_true',
@@ -685,6 +704,7 @@ def _cli() -> None:
         delay=a.delay, oe_phase=tuple(a.oe_phase), noise=a.noise,
         physio=PhysioConfig(scale=a.physio) if a.physio else None,
         activation=not a.no_activation, activations=activations, seed=a.seed,
+        approach_to_steady_state=a.approach_to_steady_state,
     )
     simulate_session(a.scan_info, a.outdir, a.name, anatomy=a.phantom, cfg=cfg, frames=a.frames,
                      fa_deg=a.fa, device=a.device)
