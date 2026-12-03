@@ -63,9 +63,14 @@ same commit (the first four need nothing but the repo). A new notebook goes in
 
 ## Documentation site
 
-The Read the Docs site is Sphinx + MyST + furo, configured by
+The Read the Docs site, <https://arbepi-python.readthedocs.io> (rebuilt on
+every push to `main`; linked from the README's badge and first lines and from
+`pyproject.toml`'s `[project.urls]`), is Sphinx + MyST + furo, configured by
 `.readthedocs.yaml` (root) and `docs/conf.py`; build with `uv run --extra docs
-sphinx-build -b html docs docs/_build/html`. The prose is the repo's own
+sphinx-build -b html docs docs/_build/html`. Link to the site by its absolute
+URL from Markdown that GitHub renders (a relative link to a `docs/*.md` page
+shows GitHub a bare marker line); the expander drops badge-only lines from
+pulled text, so the badge does not appear on the site. The prose is the repo's own
 Markdown, not copies: a page in `docs/` holds marker lines
 (`<!-- readme: path -->` for a whole file, `<!-- section: path :: Heading ::
 level -->` for one section, matched by heading prefix; see
