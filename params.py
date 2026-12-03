@@ -116,9 +116,7 @@ class Params:
     sys: pp.Opts
     crt: float  # common raster time (s)
 
-    # PNS-driven slew limits (T/m/s), the single source of truth consumed
-    # via lib/readout_from_params.py (ArbEPI/EPIcal used to hardcode a
-    # `sys.max_slew = 100 * sys.gamma` derate in three separate places).
+    # PNS-driven slew limits (T/m/s), consumed via lib/readout_from_params.py.
     # slew_derate: general derate applied to everything except the readout
     # ramps and the ky/kz blips (excitation, fat-sat, prephasers, spoilers)
     # -- the blips get their own derate, blip_slew below, via blip_sys().
@@ -478,11 +476,9 @@ def load_params(output_dir: str = 'output') -> Params:
     # echo-to-echo phase difference (what the field map is computed from)
     # identical at both echoes and cancel out -- no separate fat-sat pulse
     # needed. TE1 = 1/fat_offres_freq also puts fat and water in phase at
-    # both echoes. Until 2026-09-30 both TEs carried a +0.8 ms offset,
-    # because at 2 mm with fixed 1 ms prephasers the minimum TE didn't
-    # clear a bare 1/fat_offres_freq (2.237 ms at 3 T); at 3 mm it is
-    # 1.26 ms, and sequences/deGRE.py stretches the prephasers to fill the
-    # rest.
+    # both echoes. The minimum TE (1.26 ms at 3 mm) is below 1/fat_offres_freq
+    # (2.237 ms at 3 T); sequences/deGRE.py stretches the prephasers to fill
+    # the rest.
     TE_degre = 1 / fat_offres_freq * np.array([1.0, 2.0])
     # TR_degre: the minimum for the longer TE, measured 5.700 ms at the
     # 3 mm/slew_degre=175 defaults (2026-09-30). generate_degre raises, with

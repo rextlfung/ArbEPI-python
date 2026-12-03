@@ -25,7 +25,8 @@ results. Start there if you want to see what each option does.
 | `solvers.py` | `pogm_restart` (POGM/FPGM/PGM), `pdhg` (primal-dual), `cg` |
 | `sense.py` | `run_sense()` and the `python -m recon.sense` command line |
 | `rss.py` | `run_rss()` and the `python -m recon.rss` command line |
-| `utils.py` | File I/O, spectral-norm estimation, the tSNR report, and one-off analyses |
+| `utils.py` | File I/O, spectral-norm estimation and the tSNR report |
+| `studies.py` | One-off studies behind the defaults (segment-count sweep, benchmark, comparison with the Julia code); nothing else uses them |
 | `demo.ipynb` | Worked examples on `20260915ball/2_6x_2.4mm` |
 
 Tests mirror this: `tests/test_recon_<module>.py`.
@@ -308,7 +309,7 @@ varies along the echo train (~70 ms here), this is approximated with
 $e^{i 2\pi \Delta f(r) t_l}$, then transformed and combined per sample with
 interpolation weights. The weights come from mirtorch's `mri_exp_approx`.
 - `L = 32` segments. A sweep at the real echo-train length (`python -m
-  recon.utils sweep`) shows a sharp transition around L ≈ 27–32. L = 6 barely
+  recon.studies sweep`) shows a sharp transition around L ≈ 27–32. L = 6 barely
   helps; L = 32 is the smallest value with under 1% forward-model error.
 - `nbins = 128` histogram bins for the fit. The mirtorch default of 20 made the
   fit ill-conditioned on real field maps, causing signal loss and speckle. A
@@ -322,7 +323,7 @@ interpolation weights. The weights come from mirtorch's `mri_exp_approx`.
   the image by $e^{+i 2\pi \Delta f(r) t}$ before the FFT.
 - Each segment is a full SENSE transform, so cost grows linearly with L: one
   forward + adjoint over 30 frames of a 240×240×45, 18-coil dataset takes
-  5.8 s at L = 6 and 30.6 s at L = 32 (`python -m recon.utils benchmark`).
+  5.8 s at L = 6 and 30.6 s at L = 32 (`python -m recon.studies benchmark`).
 
 **`SENSE_B0_R2star`** — also models magnitude decay. The field becomes complex,
 $\psi(r) = i 2\pi \Delta f(r) - R_2^*(r)$, and each segment's phasor is
@@ -525,7 +526,7 @@ session, or from a real fully sampled run with activation injected
 
 - The low-rank solver, patch SVD and SENSE operator were ported from the Julia
   `../mslr-recon` and matched it on real data to float32 precision, with the
-  same iteration counts (`python -m recon.utils validate <julia .mat>`, which
+  same iteration counts (`python -m recon.studies validate <julia .mat>`, which
   disables the operator normalization to reproduce Julia).
 - The restructure into these modules was checked bit-for-bit against the
   previous code on a seeded synthetic set; CG and all operators are

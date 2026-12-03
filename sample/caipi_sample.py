@@ -31,8 +31,7 @@ def balanced_factors(N: Sequence[int], R: int) -> tuple[int, int]:
     only equals the assumed Ny*Nz/R -- the invariant callers like
     `lib/mask2epi.py` and `ticaipi_sample`'s own coverage guarantee both
     depend on -- when Ry | Ny and Rz | Nz exactly. Picking a
-    better-FOV-matched pair that *doesn't* divide evenly (an earlier version
-    of this function did) silently breaks that invariant instead of merely
+    better-FOV-matched pair that *doesn't* divide evenly silently breaks that invariant instead of merely
     giving a suboptimal split. For example, at (Ny, Nz, R) = (240, 60, 4)
     with 0.9 mm voxels (a hypothetical config, FOV 216 x 54 mm), the
     dividing candidates are (1,4)/(2,2)/(4,1); the

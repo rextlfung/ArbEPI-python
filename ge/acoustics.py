@@ -12,7 +12,6 @@ from dataclasses import dataclass
 
 import numpy as np
 
-MAXFREQ = 3e3  # Hz, plotting range only -- unused here (no plotting)
 ZF_FAC = 7  # zero-filling factor
 THRESHOLD = 0.3
 

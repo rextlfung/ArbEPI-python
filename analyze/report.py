@@ -21,24 +21,19 @@ import glob
 import json
 import os
 import re
-import sys
+from functools import partial
 
-REPO = os.environ.get('ARBEPI_REPO', os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-sys.path.insert(0, REPO)
+import h5py
+import matplotlib
+import matplotlib.pyplot as plt
+import nibabel as nib
+import numpy as np
+from matplotlib.colors import ListedColormap, Normalize
 
-import h5py  # noqa: E402
-import matplotlib  # noqa: E402
-
-matplotlib.use('Agg')
-import matplotlib.pyplot as plt  # noqa: E402
-import nibabel as nib  # noqa: E402
-import numpy as np  # noqa: E402
-from matplotlib.colors import ListedColormap, Normalize  # noqa: E402
-
-from analyze import glm  # noqa: E402
-from analyze.design import ExperimentParams, build_design_matrix, drift_basis  # noqa: E402
-from analyze.io import read_recon  # noqa: E402
-from simulate_fmri.analysis import alias, fit_mixed_binomial, levels  # noqa: E402
+from analyze import glm
+from analyze.design import ExperimentParams, build_design_matrix, drift_basis
+from analyze.io import read_recon
+from simulate_fmri.analysis import alias, fit_mixed_binomial, levels
 
 ROOT = '/StorageRAID/rexfung/20261006tap'
 Q_FDR = 0.05
@@ -49,7 +44,6 @@ Z_MAX = 8.0  # one colour range for every figure
 LOWBAND_HZ = 0.15
 RESP_BAND = (0.2, 0.4)  # Hz, usual breathing
 CARDIAC_BAND = (0.8, 1.3)  # Hz, usual heart rate; drawn where it aliases to at this frame rate
-SCALE_COLORS = {'scale0': 'tab:blue', 'scale1': 'tab:orange'}
 
 
 def _zcmap(thr):
@@ -93,12 +87,16 @@ def recon_path(root, run, tag, summ):
 
 def parse(folder):
     name = os.path.basename(os.path.normpath(folder))
-    lowband = name.endswith('_lowband')
-    base = name[:-len('_lowband')] if lowband else name
     # run names are <res>mm_<arm> (radial, laminar, pd, caipi, caipi_rw, ...); tags start with a regularizer name
-    m = (re.match(r'^(\d+\.\d+mm_(?:radial|laminar))_(.+)$', base)
-         or re.match(r'^(\d+\.\d+mm_[a-z_]+?)_((?:wtv|llr|mslr|lr|hp)\S*)$', base))
-    return base, m.group(1), m.group(2), lowband
+    m = (re.match(r'^(\d+\.\d+mm_(?:radial|laminar))_(.+)$', name)
+         or re.match(r'^(\d+\.\d+mm_[a-z_]+?)_((?:wtv|llr|mslr|lr|hp)\S*)$', name))
+    return name, m.group(1), m.group(2)
+
+
+def block_onsets(paradigm, t0, T):
+    """Onsets (s from t0) of the task blocks of `paradigm` that overlap the T seconds starting at t0."""
+    o = [paradigm['task_onset_s'] + k * paradigm['period_s'] - t0 for k in range(paradigm['n_cycles'])]
+    return [x for x in o if x + paradigm['on_s'] > 0 and x < T]
 
 
 class Loaded:
@@ -125,7 +123,6 @@ class Loaded:
         self.Dpinv = np.linalg.pinv(self.D)
         self.t = self.t0 + (np.arange(self.nt) + 0.5) * tr
         self.paradigm = paradigm
-        self._brain_spec = {}
 
     def detrend(self, y):
         return y - (y @ self.Dpinv.T) @ self.D.T
@@ -434,8 +431,7 @@ def make_report(analysis_dir, loaded=None, out_root=None, paradigm=None, force=F
     root = os.path.dirname(os.path.dirname(os.path.normpath(analysis_dir)))
     base_parsed = base is None
     if base is None:
-        base, run, tag, lowband = parse(analysis_dir)
-        h5 = h5 or None
+        base, run, tag = parse(analysis_dir)
         gre_h5 = gre_h5 or f'{root}/recon/{run}_preprocessed.h5'
     name = os.path.basename(os.path.normpath(analysis_dir))
     out = f'{out_root}/{name}' if out_root else analysis_dir  # beside the maps by default
@@ -452,12 +448,8 @@ def make_report(analysis_dir, loaded=None, out_root=None, paradigm=None, force=F
     psc_map = np.asarray(nib.load(f'{analysis_dir}/{base}_sum_psc.nii.gz').dataobj, dtype=np.float32)
     brain = np.asarray(nib.load(f'{analysis_dir}/{base}_mask.nii.gz').dataobj) > 0
 
-    def onsets_fn(t0, T):
-        o = [paradigm['task_onset_s'] + k * paradigm['period_s'] - t0 for k in range(paradigm['n_cycles'])]
-        return [x for x in o if x + paradigm['on_s'] > 0 and x < T]
-
     h5 = h5 or recon_path(root, run, tag, summ)
-    L = loaded or Loaded(h5, tr, onsets_fn, paradigm)
+    L = loaded or Loaded(h5, tr, partial(block_onsets, paradigm), paradigm)
     vox = np.asarray(summ['voxel_size_mm'], dtype=float)
     shape = z.shape
 
@@ -747,18 +739,13 @@ def main():
             and glob.glob(f'{d}/*_summary.json')]  # skip archived/, figures/, ...
     cache = {}
     for d in dirs:
-        base, run, tag, lowband = parse(d)
+        base, run, tag = parse(d)
         summ = json.load(open(f'{d}/{base}_summary.json'))
         h5 = recon_path(a.root, run, tag, summ)
         try:
             if h5 not in cache:
                 cache.clear()
-
-                def onsets_fn(t0, T, paradigm=paradigm):
-                    o = [paradigm['task_onset_s'] + k * paradigm['period_s'] - t0 for k in range(paradigm['n_cycles'])]
-                    return [x for x in o if x + paradigm['on_s'] > 0 and x < T]
-
-                cache[h5] = Loaded(h5, summ['tr'], onsets_fn, paradigm)
+                cache[h5] = Loaded(h5, summ['tr'], partial(block_onsets, paradigm), paradigm)
             print(make_report(d, loaded=cache[h5], paradigm=paradigm, force=a.force), flush=True)
         except Exception as e:  # keep going: one broken folder should not stop the rest
             print(f'FAILED {d}: {e!r}', flush=True)

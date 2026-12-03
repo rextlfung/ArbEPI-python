@@ -18,7 +18,7 @@ import h5py
 import numpy as np
 from numpy.typing import NDArray
 
-from analyze.mask import brain_mask, find_fsl_tool, fsl_affine, fsl_env
+from analyze.mask import find_fsl_tool, fsl_affine, fsl_env
 
 
 def load_gre(preprocessed: str, echo: int = 0):
@@ -27,13 +27,6 @@ def load_gre(preprocessed: str, echo: int = 0):
         gre = f["degre/img_echoes"][..., echo].astype(np.float32)
         vox = tuple(1e3 * float(fov) / n for fov, n in zip(f.attrs["fov"], gre.shape))
     return gre, vox
-
-
-def gre_brain_mask(preprocessed: str, method: str = "auto", frac: float = 0.5, echo: int = 0):
-    """(mask (Nx, Ny, Nz) bool, voxel size mm) from `degre/img_echoes[..., echo]` of a
-    preprocess/ output file. method and frac are analyze.mask.brain_mask's."""
-    gre, vox = load_gre(preprocessed, echo)
-    return brain_mask(gre, vox, method=method, frac=frac), vox
 
 
 def find_flirt() -> str | None:

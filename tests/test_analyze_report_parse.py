@@ -1,4 +1,4 @@
-"""analyze.report.parse: analysis folder name -> (base, run, tag, lowband), for every run naming used so far."""
+"""analyze.report.parse: analysis folder name -> (base, run, tag), for every run naming used so far."""
 
 import pytest
 
@@ -21,12 +21,7 @@ from analyze.report import find_recon, parse, top_peaks, write_index  # noqa: E4
     ("2.4mm_pd_mslr_g204_l8.5_p6s6", "2.4mm_pd", "mslr_g204_l8.5_p6s6"),
 ])
 def test_parse(name, run, tag):
-    base, r, t, lowband = parse(f"/x/analysis/{name}")
-    assert (base, r, t, lowband) == (name, run, tag, False)
-
-
-def test_parse_lowband():
-    assert parse("analysis/2.4mm_pd_wtv0.005_lowband")[1:] == ("2.4mm_pd", "wtv0.005", True)
+    assert parse(f"/x/analysis/{name}") == (name, run, tag)
 
 
 def test_find_recon_new_layout_then_old(tmp_path):

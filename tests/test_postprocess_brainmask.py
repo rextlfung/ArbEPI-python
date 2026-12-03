@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 from scipy import ndimage
 
+from analyze.mask import brain_mask
 from postprocess import brainmask
 
 SHAPE = (20, 20, 12)
@@ -23,7 +24,8 @@ def preprocessed(tmp_path):
 
 def test_mask_follows_echo_one(preprocessed):
     fn, head = preprocessed
-    mask, vox = brainmask.gre_brain_mask(fn, method="threshold")
+    gre, vox = brainmask.load_gre(fn)
+    mask = brain_mask(gre, vox, method="threshold")
     assert vox == pytest.approx((2.4, 2.4, 3.0))
     assert (mask == head).all()
 

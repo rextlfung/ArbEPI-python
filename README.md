@@ -241,8 +241,8 @@ recon/                        Image reconstruction (.venv-recon, uv sync), on Py
   solvers.py                    pogm_restart (PGM/FPGM/POGM), pdhg (Condat-Vu, via mirtorch), cg
   sense.py                      Iterative SENSE driver: --reg {none,mslr,wavelet-tv}, --B0, --R2star
   rss.py                        Root-sum-of-squares, GPU-batched over frames
-  utils.py                      I/O, operator norms, tSNR report, one-off L sweep/benchmark and
-                                 validation vs. ../mslr-recon (python -m recon.utils ...)
+  utils.py                      I/O, operator norms, tSNR report (python -m recon.utils tsnr)
+  studies.py                    One-off L sweep, benchmark and validation vs. ../mslr-recon
   demo.ipynb                    Every recon type on one real dataset
 postprocess/                 Operations on recon/ output before analyze/ (main .venv, `uv sync --extra analyze`) -- see postprocess/README.md:
   motion.py                     Rigid-body motion correction: FSL MCFLIRT if found, else scipy registration; shared resampling

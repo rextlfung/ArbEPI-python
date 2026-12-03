@@ -189,7 +189,7 @@ def run_sense(
     - the k-space is divided by sqrt(noise_var), the post-preprocessing
       thermal-noise variance preprocess() records in fn_ksp; ~1 when
       whitening works, and skipped for files written before it was recorded
-      (or with normalize_noise=False, which recon.utils.validate uses to
+      (or with normalize_noise=False, which recon.studies.validate uses to
       compare against the unnormalized Julia reference).
     - mslr: A is divided by sigma1A (normalize_operator), so A is
       unit-norm like the unitary operator the lambda formula assumes.

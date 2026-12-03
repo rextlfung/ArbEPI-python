@@ -124,27 +124,22 @@ class PreprocessConfig:
 @dataclass
 class SeqPaths:
     seqname: str
-    seqdir: str
     scan_info: str
     cal: str
     noise: str
     epi: str
-    gre: str
     cache: str
     output: str
 
 
 def set_seq_paths(cfg: PreprocessConfig, seqname: str) -> SeqPaths:
-    seqdir = os.path.join(cfg.datdir, 'seqs', seqname)
     scanarchives = os.path.join(cfg.datdir, 'scanarchives')
     return SeqPaths(
         seqname=seqname,
-        seqdir=seqdir,
-        scan_info=os.path.join(seqdir, 'scan_info.mat'),
+        scan_info=os.path.join(cfg.datdir, 'seqs', seqname, 'scan_info.mat'),
         cal=os.path.join(scanarchives, f'{seqname}_cal.h5'),
         noise=os.path.join(scanarchives, f'{seqname}_noise.h5'),
         epi=os.path.join(scanarchives, f'{seqname}_epi.h5'),
-        gre=cfg.fn_gre,
         # .h5, not .mat: plain numpy-order h5py, the opposite axis convention
         # from the hdf5storage-written scan_info.mat (see utils.read_mat_array).
         cache=os.path.join(cfg.outdir, f'{seqname}_gridded.h5'),

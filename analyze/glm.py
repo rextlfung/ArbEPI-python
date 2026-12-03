@@ -57,14 +57,14 @@ def t_to_z(t: NDArray, dof: float) -> NDArray:
     return np.sign(t) * -special.ndtri_exp(log_sf)
 
 
-def t_to_p(t: NDArray, dof: float, two_tailed: bool = True) -> NDArray:
-    p = stats.t.sf(np.abs(np.asarray(t, dtype=np.float64)), dof)
-    return 2 * p if two_tailed else p
+def t_to_p(t: NDArray, dof: float) -> NDArray:
+    """Two-sided p-value of t on `dof` degrees of freedom."""
+    return 2 * stats.t.sf(np.abs(np.asarray(t, dtype=np.float64)), dof)
 
 
-def t_threshold(dof: float, p: float = 0.001, two_sided: bool = True) -> float:
-    """The |t| of significance p on `dof` degrees of freedom."""
-    return float(stats.t.ppf(1 - (p / 2 if two_sided else p), dof))
+def t_threshold(dof: float, p: float = 0.001) -> float:
+    """The |t| of two-sided significance p on `dof` degrees of freedom."""
+    return float(stats.t.ppf(1 - p / 2, dof))
 
 
 def fdr_threshold(p: NDArray, q: float = 0.05) -> float:
