@@ -74,11 +74,13 @@ def noise_floors(
             M = Xn.reshape(-1, Nt)
             floors.append(float(torch.linalg.eigvalsh((M.mH @ M).to(torch.complex128))[-1].sqrt()))
             continue
-        starts, ps2 = _all_patch_starts(shape, ps, ps)
+        fronts, backs = _mirror_pads(shape, ps, ps)
+        Xp = mirror_pad(Xn, fronts, backs)  # the grid the prox thresholds on (unshifted)
+        starts, ps2 = _all_patch_starts(tuple(Xp.shape[:3]), ps, ps)
         chunk = _chunk_size_for_budget(ps2, Nt, Xn.element_size(), _DEFAULT_SVD_CHUNK_BYTES, dev)
         tops = []
         for i in range(0, len(starts), chunk):
-            P = _gather_patch_chunk(Xn, starts[i : i + chunk], ps2)
+            P = _gather_patch_chunk(Xp, starts[i : i + chunk], ps2)
             keep = P.abs().amax(dim=(1, 2)) > 0
             if bool(keep.any()):
                 tops.append(_svd(P[keep], vals_only=True)[:, 0].double().cpu())
@@ -116,6 +118,50 @@ def _all_patch_starts(
     starts_z = _patch_starts(Nz, psz, stride_size[2])
     starts = [(sx, sy, sz) for sz in starts_z for sy in starts_y for sx in starts_x]
     return starts, (psx, psy, psz)
+
+
+def _mirror_pads(
+    shape: tuple[int, int, int], patch_size, stride_size, shift=(0, 0, 0)
+) -> tuple[tuple[int, int, int], tuple[int, int, int]]:
+    """(front, back) padding per axis that puts a patch grid with origin at voxel `shift`
+    exactly on the volume: `shift` voxels in front, and at the back as many as make the
+    last window end on the padded edge. An axis the patch spans whole gets none."""
+    fronts, backs = [], []
+    for n, p, s, sh in zip(shape, patch_size, stride_size, shift):
+        p = min(p, n)
+        if p >= n:
+            fronts.append(0)
+            backs.append(0)
+            continue
+        L = n + sh
+        fronts.append(sh)
+        backs.append(p + -(-(L - p) // s) * s - L)
+    return tuple(fronts), tuple(backs)
+
+
+def _mirror_index(n: int, front: int, back: int, device) -> torch.Tensor:
+    """Indices of a symmetric (edge-repeating, half-sample) mirror extension of an axis of
+    length n, as numpy.pad(mode='symmetric'): ... x1 x0 | x0 x1 ... x_{n-1} | x_{n-1} ..."""
+    if front > n or back > n:
+        raise ValueError(f"mirror padding ({front}, {back}) longer than the axis ({n})")
+    i = torch.arange(-front, n + back, device=device)
+    return torch.where(i < 0, -i - 1, torch.where(i >= n, 2 * n - 1 - i, i))
+
+
+def mirror_pad(img: torch.Tensor, fronts, backs) -> torch.Tensor:
+    """img (Nx,Ny,Nz,...) extended by mirroring along the three spatial axes."""
+    if not any(fronts) and not any(backs):
+        return img
+    out = img
+    for ax in range(3):
+        if fronts[ax] or backs[ax]:
+            out = out.index_select(ax, _mirror_index(img.shape[ax], fronts[ax], backs[ax], img.device))
+    return out
+
+
+def _crop(img: torch.Tensor, fronts, shape) -> torch.Tensor:
+    (fx, fy, fz), (nx, ny, nz) = fronts, shape
+    return img[fx:fx + nx, fy:fy + ny, fz:fz + nz]
 
 
 def _uses_gesvda(device: torch.device, batch: int, m: int, n: int) -> bool:
@@ -336,12 +382,23 @@ def patchSVST(
     max_chunk_bytes: int = _DEFAULT_SVD_CHUNK_BYTES,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Apply patch-wise SVST to a 4-D image (Nx,Ny,Nz,Nt) with threshold beta.
-    Returns (img_thresholded, reg), reg = nuclear norm of the result summed
-    over all patches (sum of thresholded singular values), free from the SVD.
+    Returns (img_thresholded, reg), reg = nuclear norm of the thresholded
+    patches summed over all patches, free from the SVD.
 
-    Same result as img2patches -> SVST -> patches2img (overlaps averaged), but
-    processes one memory-budgeted chunk of patches at a time instead of
-    building the full patch tensor."""
+    Where the patch grid does not fit an axis exactly (a patch size that does not
+    divide it), the volume is mirrored past its far edge (`mirror_pad`) up to the
+    end of the last window, thresholded, and cropped back, so every patch has the
+    full patch size and none overlaps another; reg then counts the mirrored voxels
+    too. Is shifted_patchSVST with shift (0, 0, 0)."""
+    return shifted_patchSVST(img, beta, patch_size, stride_size, (0, 0, 0), max_chunk_bytes)
+
+
+def _tiled_patchSVST(
+    img: torch.Tensor, beta: float, patch_size, stride_size, max_chunk_bytes: int,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """patch-wise SVST on the grid _all_patch_starts lays over img (overlaps averaged):
+    img2patches -> SVST -> patches2img, but one memory-budgeted chunk of patches at a
+    time instead of building the full patch tensor."""
     Nx, Ny, Nz, Nt = img.shape
     starts, (psx, psy, psz) = _all_patch_starts((Nx, Ny, Nz), patch_size, stride_size)
     if (psx, psy, psz) == (1, 1, 1):
@@ -369,19 +426,27 @@ def patchSVST(
 
 
 def shifted_patchSVST(
-    img: torch.Tensor, beta: float, patch_size, stride_size, shift: tuple[int, int, int]
+    img: torch.Tensor, beta: float, patch_size, stride_size, shift: tuple[int, int, int],
+    max_chunk_bytes: int = _DEFAULT_SVD_CHUNK_BYTES,
 ) -> tuple[torch.Tensor, torch.Tensor]:
-    """patchSVST on a patch grid whose origin is moved to voxel `shift`:
-    roll the volume by -shift, threshold, roll back. The roll is periodic, so
-    patches at the far edge wrap around to the near one (harmless while the
-    object does not touch the edges of the field of view). shift = (0, 0, 0)
-    is patchSVST exactly."""
-    if not any(shift):
-        return patchSVST(img, beta, patch_size, stride_size)
-    rolled = torch.roll(img, tuple(-s for s in shift), dims=(0, 1, 2))
-    out, reg = patchSVST(rolled, beta, patch_size, stride_size)
-    del rolled
-    return torch.roll(out, tuple(shift), dims=(0, 1, 2)), reg
+    """patch-wise SVST on a patch grid whose origin is moved to voxel `shift` (cycle
+    spinning): the volume is mirrored `shift` voxels past its near edge and as far
+    past its far edge as the last window needs (`_mirror_pads`, `mirror_pad`: the
+    edge voxel repeated, as numpy.pad's 'symmetric'), thresholded on that exactly
+    tiled grid, and cropped back. Edge patches thus hold the object's own edge
+    mirrored, not the opposite side of the field of view (a periodic roll's
+    wrap-around) and not a narrower patch. Mirrored voxels are discarded after the
+    threshold; reg counts them. The mirror of the result is not exactly the
+    thresholded mirror, so cost() of the result differs slightly from reg where
+    padding was needed."""
+    shape = tuple(img.shape[:3])
+    fronts, backs = _mirror_pads(shape, patch_size, stride_size, shift)
+    if not any(fronts) and not any(backs):
+        return _tiled_patchSVST(img, beta, patch_size, stride_size, max_chunk_bytes)
+    padded = mirror_pad(img, fronts, backs)
+    out, reg = _tiled_patchSVST(padded, beta, patch_size, stride_size, max_chunk_bytes)
+    del padded
+    return _crop(out, fronts, shape).contiguous(), reg
 
 
 class SumScales(LinearMap):
@@ -440,7 +505,8 @@ class MultiScaleLowRank:
     def cost(self, X: torch.Tensor) -> float:
         total = 0.0
         for k in range(self.Nscales):
-            img_k = X[..., k]
+            fronts, backs = _mirror_pads(X.shape[:3], self.patch_sizes[k], self.strides[k])
+            img_k = mirror_pad(X[..., k], fronts, backs)
             starts, ps = _all_patch_starts(img_k.shape[:3], self.patch_sizes[k], self.strides[k])
             chunk_size = _chunk_size_for_budget(
                 ps, img_k.shape[-1], img_k.element_size(), _DEFAULT_SVD_CHUNK_BYTES,

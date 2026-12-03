@@ -14,10 +14,12 @@ from tests.test_recon_sense import _write_synthetic_dataset  # noqa: E402
 
 
 def test_synthesis_and_analysis_are_adjoint():
-    """<T s, x> = <s, T^H x> (real part) on a shifted grid: CG solves the right equations."""
+    """<T s, x> = <s, T^H x> (real part) on shifted and mirror-padded grids: CG solves the
+    right equations."""
     shape, Nt = (8, 8, 8), 6
     comp = complex_randn(*shape, Nt, seed=1).to(DEVICE)
-    for patch, stride, shift in (((4, 4, 4), (4, 4, 4), (1, 3, 2)), ((8, 8, 8), (8, 8, 8), (0, 0, 0))):
+    for patch, stride, shift in (((4, 4, 4), (4, 4, 4), (1, 3, 2)), ((8, 8, 8), (8, 8, 8), (0, 0, 0)),
+                                 ((3, 3, 3), (3, 3, 3), (2, 0, 1))):  # indivisible: mirror-padded
         b = _ScaleBasis(comp, patch, stride, shift, rel_tol=1e-5)
         s = torch.randn_like(b.s0)
         x = complex_randn(*shape, Nt, seed=2).to(DEVICE)

@@ -40,23 +40,31 @@ from recon.regularizers import (
     MultiScaleLowRank,
     _all_patch_starts,
     _chunk_size_for_budget,
+    _crop,
     _gather_patch_chunk,
+    _mirror_pads,
     _svd,
+    mirror_pad,
 )
 
 _CHUNK_BYTES = 1_000_000_000
 
 
 class _ScaleBasis:
-    """The kept singular vectors of one scale's component on its patch grid."""
+    """The kept singular vectors of one scale's component on its patch grid: the grid
+    shifted_patchSVST used, on the component mirror-padded the same way. The component
+    is modeled as the crop of the padded patch synthesis, so a patch's mirrored voxels
+    are fitted nowhere. Mirroring the (already thresholded) component can give an edge
+    patch a few more components than its threshold kept."""
 
     def __init__(self, comp: torch.Tensor, patch, stride, shift, rel_tol: float):
         self.shape = tuple(comp.shape[:3])
         self.Nt = comp.shape[-1]
-        self.shift = tuple(int(s) for s in shift)
-        self.starts, self.ps = _all_patch_starts(self.shape, patch, stride)
-        rolled = torch.roll(comp, tuple(-s for s in self.shift), dims=(0, 1, 2))
-        self.pcount = torch.zeros(self.shape, dtype=torch.float32, device=comp.device)
+        self.fronts, backs = _mirror_pads(self.shape, patch, stride, tuple(int(s) for s in shift))
+        padded = mirror_pad(comp, self.fronts, backs)
+        self.pshape = tuple(padded.shape[:3])
+        self.starts, self.ps = _all_patch_starts(self.pshape, patch, stride)
+        self.pcount = torch.zeros(self.pshape, dtype=torch.float32, device=comp.device)
         for sx, sy, sz in self.starts:
             px, py, pz = self.ps
             self.pcount[sx:sx + px, sy:sy + py, sz:sz + pz] += 1.0
@@ -65,11 +73,12 @@ class _ScaleBasis:
                                        comp.device)
         Us, Ss, Vhs = [], [], []
         for i in range(0, len(self.starts), chunk):
-            P = _gather_patch_chunk(rolled, self.starts[i:i + chunk], self.ps)
+            P = _gather_patch_chunk(padded, self.starts[i:i + chunk], self.ps)
             U, S, Vh = _svd(P)
             Us.append(U)
             Ss.append(S)
             Vhs.append(Vh)
+        del padded
         S = torch.cat(Ss)
         keep = S > rel_tol * S[:, :1].clamp_min(torch.finfo(S.dtype).tiny)
         keep &= S > 0
@@ -82,18 +91,22 @@ class _ScaleBasis:
 
     def synth(self, s: torch.Tensor) -> torch.Tensor:
         """Component image from the singular values s (P, r)."""
-        out = torch.zeros(self.shape + (self.Nt,), dtype=self.U.dtype, device=self.U.device)
+        out = torch.zeros(self.pshape + (self.Nt,), dtype=self.U.dtype, device=self.U.device)
         px, py, pz = self.ps
         sm = (s * self.mask).to(self.U.dtype)
         for i, (sx, sy, sz) in enumerate(self.starts):
             out[sx:sx + px, sy:sy + py, sz:sz + pz] += (
                 (self.U[i] * sm[i]) @ self.Vh[i]).reshape(px, py, pz, self.Nt)
         out /= self.pcount[..., None]
-        return torch.roll(out, self.shift, dims=(0, 1, 2))
+        return _crop(out, self.fronts, self.shape).contiguous()
 
     def analysis(self, comp: torch.Tensor) -> torch.Tensor:
-        """Adjoint of synth for the real inner product: (P, r) real."""
-        x = torch.roll(comp, tuple(-s for s in self.shift), dims=(0, 1, 2))
+        """Adjoint of synth for the real inner product: (P, r) real. The crop's adjoint
+        embeds comp in zeros (not a mirror)."""
+        x = torch.zeros(self.pshape + (self.Nt,), dtype=comp.dtype, device=comp.device)
+        fx, fy, fz = self.fronts
+        nx, ny, nz = self.shape
+        x[fx:fx + nx, fy:fy + ny, fz:fz + nz] = comp
         x = x / self.pcount[..., None]
         P = _gather_patch_chunk(x, self.starts, self.ps)
         return torch.einsum("pmr,pmt,prt->pr", self.U.conj(), P, self.Vh.conj()).real * self.mask
