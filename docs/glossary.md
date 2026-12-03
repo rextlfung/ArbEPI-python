@@ -22,13 +22,21 @@ frame, volume
   One complete acquisition of all `Nshots`. A scan is `Nframes` frames, each
   with its own sampling mask, taking `volume_tr` seconds.
 
+volume TR, per-shot TR
+  `volume_tr` is the time between frames, what an fMRI analysis calls the TR.
+  `TR = volume_tr / Nshots` is the time between excitations.
+
+`<seq>`, `<datdir>`
+  The name you give one EPI run, shared by its archives and `seqs/<seq>/`
+  folder, and the session folder that holds them. See {doc}`session`.
+
 sampling mask, omegas
   The `(Ny, Nz)` boolean pattern of phase-encode locations acquired in a frame.
   `omegas` is the stack over frames, `(Ny, Nz, Nframes)`.
 
 R, acceleration
-  The factor by which the `(ky, kz)` plane is undersampled. `Nshots =
-  ceil(Ny*Nz / R / ETL)`.
+  The factor by which the `(ky, kz)` plane is undersampled. A frame has
+  `floor(Ny*Nz/R)` samples, which must be a multiple of `ETL`; `Nshots` is the quotient.
 
 schedule
   For every frame, shot and echo, the `(ky, kz)` index pair and echo time.
@@ -80,7 +88,8 @@ scan_info.mat
 PNS
   Peripheral nerve stimulation: the physiological limit on how fast and how
   often the gradients may switch. `ge/pns.py` implements GE's IEC 60601-2-33
-  model; the export gate is 80% (normal mode).
+  model. `main.py --ge` warns above 80% of the limit (over normal mode; the
+  scanner may refuse it) and fails above 100%.
 
 POPE
   "PNS Optimized Pulses for EPI": an asymmetric readout trapezoid with a
@@ -107,6 +116,13 @@ ramp sampling, gridding
   The ADC samples while the readout gradient ramps, so samples are not
   uniform in `kx`; gridding resamples them onto a Cartesian grid.
 
+zero-filled k-space
+  The full `(Nx, Ny, Nz)` grid of a frame with zeros where it was not sampled.
+
+noise variance (`noise_var`)
+  The thermal-noise variance of a preprocessed k-space sample, about 1 after
+  whitening. `recon.sense` divides the data by its square root.
+
 GCC, virtual coils
   Geometric coil compression: a per-position linear combination of the
   physical coils into fewer virtual coils, with a controlled signal loss.
@@ -129,6 +145,14 @@ MSLR
   Multi-scale low-rank reconstruction (`--reg mslr`): the image is a sum of
   components, each low rank over patches of one size.
 
+scale, component
+  One of the components of an MSLR reconstruction (`scale0`, `scale1`, ... in
+  `analyze/`, in the order of `recon.sense --patch`).
+
+cycle spinning
+  Shifting the patch grid by a random offset every iteration, so that
+  non-overlapping patches leave no block pattern.
+
 motion correction, MCFLIRT
   Rigid-body (three rotations, three translations) registration of every frame
   to a reference frame, `postprocess/`. MCFLIRT is FSL's tool for it; the
@@ -148,4 +172,37 @@ framewise displacement (FD)
 PDHG, POGM, CG
   The solvers: primal-dual hybrid gradient (wavelet + TV), proximal optimized
   gradient method (low rank), and conjugate gradient (no regularizer).
+```
+
+## Analysis
+
+```{glossary}
+GLM, design matrix, contrast
+  The general linear model fit to every voxel: its columns are the task
+  regressors, slow drifts (DCT cosines) and a constant; the contrast picks the
+  combination that is tested.
+
+canonical HRF
+  SPM's hemodynamic response function (peak at 5 s, undershoot at 15 s), convolved
+  with the task blocks to make the regressor.
+
+t, z, dof
+  The t-score of the contrast, the z-score with the same tail probability, and
+  the degrees of freedom (frames minus design columns).
+
+AR(1), prewhitening, rho
+  Residuals of neighboring frames are correlated. `analyze/` estimates one
+  lag-1 autocorrelation `rho` over the brain and whitens with it, as SPM does.
+
+percent signal change (psc)
+  The contrast's coefficient as a percentage of the voxel's mean signal. The
+  regressor reaches about 1 in a long block.
+
+FDR
+  False discovery rate (Benjamini-Hochberg): the threshold at which about 5% of
+  the voxels called active are expected to be false.
+
+truth file
+  A file with a `truth` group (true mean image, regions, time courses) that
+  `analyze.score` compares a reconstruction with. `simulate_fmri/` writes it.
 ```

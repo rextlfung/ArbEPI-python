@@ -12,6 +12,10 @@ activation in the reconstructed series. `study.py` repeats an experiment and
 `analysis.py` has the tools to analyze the repetitions: overlays on the
 anatomical image, ROC curves, test-retest reliability.
 
+**Start with [`quickstart.ipynb`](../quickstart.ipynb)** (repo root): a small session simulated,
+preprocessed, reconstructed and scored in about 5 minutes on a CPU. `demo.ipynb` is a
+full-size study (GPU, hours).
+
 ```
                          ┌─ session.py ─► scanarchives/*.h5 ─► preprocess ─► <name>_preprocessed.h5 ─┐
 scan_info.mat ───────────┤   raw readouts of all four scans                                           ├─► recon.sense ─► analyze.score
@@ -91,7 +95,9 @@ BrainWeb is downloaded on first use (about 40 s) and cached in `~/.cache`.
 
 ## Quick start
 
-Run everything from the repository root.
+Run everything from the repository root. This is the default protocol, which wants a GPU; for a
+quick run on a CPU use a small protocol (`load_params(N=(48, 40, 24), res=4e-3, R=4, ETL=24, ...)`, as
+`quickstart.ipynb` does) and `--phantom ellipsoid --coils 16 --device cpu`.
 
 ```bash
 export UV_PROJECT_ENVIRONMENT=.venv-simulate
@@ -106,7 +112,7 @@ $PY -m simulate_fmri.session output/scan_info.mat $OUT --name sim
 
 # 3. Preprocess and reconstruct, as for a real scan
 $PY -m preprocess.batch_preprocess $OUT sim
-$PY -m recon.sense $OUT sim --reg wavelet-tv --B0 --hp-weight 3 --volume-tr 0.506 --tag hp3
+$PY -m recon.sense $OUT sim --reg wavelet-tv --B0 --hp-weight 3 --tag hp3
 
 # 4. Score against the truth
 $PY -m analyze.score $OUT/sim_truth.h5 \
@@ -400,7 +406,3 @@ Times and disk for the study are under "Repeating an experiment". A single
 3–5 min to reconstruct without B0, and 40 min with it at the default 32 time
 segments, after a 75 min power iteration for the B0 operator's norm unless
 `--sigma1A` is passed (it measured 1.488). Its archives take 1.8 GB.
-
-Running `preprocess/` on a simulated session also found that
-`preprocess/grid_resize.py` places the deGRE maps 1.2 mm from the EPI's frame
-in z, and 0.3 mm in x and y (`docs/review-findings.md` item 263).

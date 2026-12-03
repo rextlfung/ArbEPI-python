@@ -9,8 +9,9 @@ everything `recon/` needs:
 - ESPIRiT coil sensitivity maps in the same coil space as the k-space;
 - a B0 field map (MRIFieldmaps.jl) and an R2* map, on the EPI grid.
 
-`demo.ipynb` walks through every step on a real dataset and is where the options
-are documented and set. Start there. Ported from the MATLAB
+**Start with [`demo.ipynb`](demo.ipynb)**: it walks through every step on a real dataset,
+has the table of options, and runs on your data once you set `DATDIR` and `SEQ`
+([`quickstart.ipynb`](../quickstart.ipynb) does it on a simulated scan, without GERecon). Ported from the MATLAB
 [epi-preprocessing](https://github.com/rextlfung/epi-preprocessing).
 
 ## Layout
@@ -25,7 +26,7 @@ are documented and set. Start there. Ported from the MATLAB
 | `smaps.py` | ESPIRiT sensitivity maps and their resize/mask/smooth/normalize |
 | `b0map.py` + `julia/` | B0 field map: runs `julia/b0map.jl` (MRIFieldmaps.jl + ROMEO.jl) |
 | `r2star.py` | R2* fit over the deGRE echoes (see [R2*](#r2-a-placeholder)) |
-| `grid_resize.py` | deGRE grid → EPI grid (crop + edge-aligned resample; the deGRE FOV may exceed the EPI's on any axis) |
+| `grid_resize.py` | deGRE grid → EPI grid (interpolation at each EPI voxel's position; the deGRE FOV may exceed the EPI's on any axis) |
 | `utils.py` | ScanArchive, `scan_info.mat` and NIfTI I/O; small numerics; QA figures |
 | `demo.ipynb` | Worked example on `20260915ball/2_6x_2.4mm` |
 
@@ -43,9 +44,13 @@ on request as a GitHub release
 
 ```bash
 uv venv --python 3.10 .venv-preprocessing
-uv pip install --python .venv-preprocessing/bin/python -e ".[preprocessing,test]" ipykernel
+uv pip install --python .venv-preprocessing/bin/python -e ".[preprocessing,test]" ipykernel "numpy<2"
 uv pip install --python .venv-preprocessing/bin/python <SDK>/GERecon
+.venv-preprocessing/bin/python -c "import GERecon, numpy; print(numpy.__version__)"   # check
 ```
+
+Without the SDK everything here still runs on *simulated* archives, in
+`.venv-simulate` ([simulate_fmri/README.md](../simulate_fmri/README.md#setup)).
 
 The B0 map needs `julia` on `PATH` (e.g. via [juliaup](https://julialang.org/install/)).
 Once, with network access:
@@ -60,12 +65,17 @@ work without the SDK. Run everything from the repository root.
 
 ## Inputs
 
+`<datdir>` is the session folder and `<seq>` any name you give one EPI run; its
+archives share it, and it names the output. Copies or links of the scanner's
+`ScanArchive_*.h5` files under these names
+([Running a scan session](../README.md#running-a-scan-session)):
+
 ```
 <datdir>/scanarchives/<seq>_noise.h5   noise scan (optional: without it nothing is whitened)
 <datdir>/scanarchives/<seq>_cal.h5     calibration scan (EPI with the blips off)
 <datdir>/scanarchives/<seq>_epi.h5     EPI time series
-<datdir>/scanarchives/gre.h5           dual-echo deGRE, shared by all sequences
-<datdir>/seqs/<seq>/scan_info.mat      written by sequences/ArbEPI.py: matrix sizes, FOVs,
+<datdir>/scanarchives/gre.h5           deGRE (or meGRE), shared by every <seq>; --fn-gre for another path
+<datdir>/seqs/<seq>/scan_info.mat      the output/scan_info.mat of the scanned build: matrix sizes, FOVs,
                                        kxo/kxe readout trajectories, the (ky, kz) schedules
                                        and echo times, deGRE echo times
 ```
@@ -81,16 +91,16 @@ phase, sensitivity maps, B0) something to be checked against.
 
 ```bash
 PY=.venv-preprocessing/bin/python
-DAT=/StorageRAID/rexfung/20260915ball
+DAT=/path/to/session
 
-# Everything with the defaults, for several sequences
-$PY -m preprocess.batch_preprocess $DAT 1_1x_5.4mm 2_6x_2.4mm
+# Everything with the defaults, for two EPI runs
+$PY -m preprocess.batch_preprocess $DAT run1 run2
 
 # Exactly 8 virtual coils, keep the gridding cache for later reruns
-$PY -m preprocess.batch_preprocess $DAT 2_6x_2.4mm --nvcoils 8 --keep-cache
+$PY -m preprocess.batch_preprocess $DAT run1 --nvcoils 8 --keep-cache
 
 # All 32 physical coils, no B0 map (no julia)
-$PY -m preprocess.batch_preprocess $DAT 2_6x_2.4mm --no-compress --no-b0
+$PY -m preprocess.batch_preprocess $DAT run1 --no-compress --no-b0
 ```
 
 From Python:
@@ -99,7 +109,7 @@ From Python:
 from preprocess.preprocess import PreprocessConfig, preprocess
 
 cfg = PreprocessConfig(datdir=DAT, Nvcoils=None, keep_cache=True)
-out = preprocess(cfg, "2_6x_2.4mm")  # -> <datdir>/recon/2_6x_2.4mm_preprocessed.h5
+out = preprocess(cfg, "run1")  # -> <datdir>/recon/run1_preprocessed.h5
 ```
 
 `demo.ipynb` has the table of every `PreprocessConfig` option. A failure in one
@@ -128,8 +138,8 @@ Attributes: `noise_var` (thermal-noise variance of `ksp_epi_zf` per complex
 sample), `whitened`, `coil_compressed`, `Ncoils`, `Nc_out`,
 `Nvcoils`, `Nvcoils_source` (`energy` or `user`), `cc_energy_kept`, `oephase_a`
 (odd/even phase, `(ETL//2, 2)`: constant and linear term per echo pair; `(2,)` in
-files written before review item 260),
-`delay` (calibrated readout delay, samples), `t_ref_s` (nominal TE), `TE_degre`, `fov`, `fov_degre`,
+older files),
+`delay` (calibrated readout delay, samples), `t_ref_s` (nominal TE, s), `volume_tr` (s), `TE_degre`, `fov`, `fov_degre` (m),
 `n_frames_discard` (leading warm-up frames; they stay in `ksp_epi_zf`, so a consumer skips them itself), `r2star_method`, `r2star_n_echoes`, `seqname`.
 
 Also written: `<seq>_smaps`, `<seq>_b0_map` and `<seq>_r2star_map` as `.nii.gz` +
@@ -156,10 +166,7 @@ kept too.
    over the central half of x are counted, and among the delays with none the one
    with the smallest linear term is kept (a correctly aligned readout leaves only a
    constant). A warning is raised if every delay wraps or the pick is at the edge
-   of the range. The sweep is stored in the output (`delay_sweep/`). The old fixed
-   default, −1.0, was 0.75–2 samples off on every session checked
-   (20260912–20260924) and wrapped the phase on 20260920ball (calibrated +1.00)
-   and 20260924ball (+0.35).
+   of the range. The sweep is stored in the output (`delay_sweep/`).
 3. **Odd/even phase.** Opposite-direction readouts leave a phase difference
    between odd and even echoes that ghosts the image by FOV/2. From the calibration
    scan (no phase encoding) the phase between neighboring echo pairs is fit as
@@ -170,21 +177,14 @@ kept too.
    drifts along the train (on `20260930ballfat`, a0 by 0.05–0.09 rad from the
    first to the last pair, the same way in every run), though correcting the drift
    changed the measured ghost level by under 0.1% of the object signal there;
-   no signal in the calibration data is an error. On `20260915ball` the coil
-   basis used for the estimate (raw, whitened, compressed) moved `a` by less than
-   the estimate's own noise (half-split of the calibration shots). See review
-   item 260 for the ported fit this replaced.
+   no signal in the calibration data is an error.
 4. **Per frame**: regrid the ramp-sampled readouts onto Cartesian kx (1D NUFFT,
    density-compensated; separate trajectories for odd and even echoes, shifted by
    the calibrated delay), apply the odd/even correction, and scatter each (shot,
    echo) into its (ky, kz) slot of the zero-filled grid. `--grid-method`
-   (`PreprocessConfig.grid_method`) selects hmriutils' cubic-spline path (the
-   default; `nufft` is the density-compensated alternative) (2x oversampled grid, zero outside the sampled kx range, deapodized),
-   applied as one cached matrix per trajectory: ~10x faster gridding (0.096 s
-   -> 0.009 s per default-protocol frame) and closer to a known object on a
-   synthetic ramp (0.24% vs 2-3% image error), but it needs even Nx and a cache
-   gridded with one method is not reused for the other (caches from before this
-   option count as `nufft`: pass `--grid-method nufft` to reuse one).
+   picks the regridding: `spline` (the default; cubic spline on a 2x oversampled
+   grid, ~10x faster, and 0.24% vs 2-3% error on a synthetic ramp; needs even Nx)
+   or `nufft` (density-compensated). A cache gridded with one is not reused for the other.
 5. **Noise**: the noise-scan readouts go through the same gridding and correction,
    so `noise_var` can later be measured in the output coil space.
 
@@ -211,8 +211,6 @@ whitened, uncompressed data.
   ACS region). The matrices are then rotated within their subspaces to vary
   smoothly along x (the paper's alignment step). Only a few coils see any one x,
   so each position's spectrum is steep even though the whole volume's is flat.
-- One global PCA matrix for the whole volume (the previous behavior) was an option
-  until 2026-09-28 and was removed: GCC keeps more SNR with fewer coils (below).
 - **How many virtual coils**: the smallest number whose kept eigenvalue energy,
   summed over all x, reaches `cc_energy_thresh` (0.999). Summing over x weights
   each position by its signal, so no object mask is needed; taking the worst
@@ -272,23 +270,13 @@ faster recon; `compress=False` keeps everything.
   from a ROMEO-unwrapped phase difference, with the `:diag` preconditioner (the
   default `:ichol` made the regularization ineffective and the map speckled; see
   the script's header). The fit mask drops islands smaller than
-  `b0map_min_component` (64) voxels: an isolated voxel is barely held by the
-  smoothness penalty, and on a head scan (20260922xiaokai, whose mask had hundreds
-  of tiny islands) a few of them diverged to megahertz values, which broke the
-  recon's B0 operator for the whole volume. As a safety net, any voxel the fit
-  moved more than two phase wraps (2/ΔTE, ~900 Hz) from its ROMEO start is reset
-  to it. Not half a wrap: the fit legitimately moves voxels by about one wrap
-  where ROMEO unwrapped them wrong (seen on 20260922xiaokai and 20260929ballfat,
-  up to 1.26 wraps, every one agreeing with its neighbours). Outside the fit mask
-  the map is the harmonic extension of the fit (Laplace's equation, fit values
-  fixed, zero flux at the volume edge), not 0 Hz, before it is resized to the EPI
-  grid: the recon applies `b0_map` wherever the sensitivity maps are nonzero,
-  which covers 18% more voxels than the fit mask on 20260930ballfat, and a 0 Hz
-  background next to an edge at tens of Hz is a field step the B0 model takes
-  literally. With laminar ordering (echo time linear in ky) that step folds the
-  image along y and left the unregularized and low-rank B0-SENSE recons with
-  static hotspots 3.6-5.2x the 99.9th percentile at the mask edge (review item
-  261). `b0_mask` still marks the fitted voxels.
+  `b0map_min_component` (64) voxels, which the smoothness penalty barely holds and
+  which can diverge to megahertz values. As a safety net, any voxel the fit moved more
+  than two phase wraps (2/ΔTE, ~900 Hz) from its ROMEO start is reset to it (the fit
+  legitimately moves voxels by about one wrap where ROMEO unwrapped them wrong).
+  Outside the fit mask the map is the harmonic extension of the fit, not 0 Hz, because
+  the recon applies `b0_map` wherever the sensitivity maps are nonzero, a larger region,
+  and takes a field step at the mask edge literally. `b0_mask` marks the fitted voxels.
 - **R2\***: see below. `t_ref_s` records the nominal-TE echo time the recon's
   R2* model is referenced to.
 
@@ -359,17 +347,11 @@ the maps (62 s for 6 virtual coils) and about 4 with ESPIRiT. The whitened
 
 ## Validation
 
-- **Against the previous code, on real data**: with the previous choices (global
-  PCA, 14 virtual coils, `a` estimated on whitened + compressed calibration data)
-  the new pipeline reproduces frames computed by the previous `preprocessing/`
-  code from the raw archives to 1e-7 (float32), with identical `noise_var`,
-  `omegas` and `echo_times`. The default odd/even estimate changes the k-space by
-  6.8e-4. The new B0 map correlates 0.9994 with the previous one and the
-  sensitivity-map support agrees (Dice 0.991).
-- **Earlier**: the gridding/correction/scatter chain matched a MATLAB/BART
-  reconstruction of a real acquisition (`wb_2.4mm`) to 0.19% (RSS images, after a
-  global scale); ESPIRiT, B0 and the odd/even estimate were checked against
-  synthetic ground truth.
+- The gridding/correction/scatter chain matched a MATLAB/BART reconstruction of a
+  real acquisition to 0.19% (RSS images, after a global scale); ESPIRiT, B0 and the
+  odd/even estimate were checked against synthetic ground truth, and the whole
+  pipeline against simulated raw data with a known truth
+  ([simulate_fmri/README.md](../simulate_fmri/README.md#checked-against-the-real-pipeline)).
 - **Tests** cover: whitening and compression (GCC recovers x-dependent subspaces
   PCA can't; compressing data per x equals the forward model of the compressed
   maps; alignment keeps each subspace; noise stays white), the odd/even estimate

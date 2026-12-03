@@ -41,7 +41,7 @@ def main(argv=None) -> None:
     ap.add_argument("--recon", required=True, help="<name>_recon.h5 from recon.sense")
     ap.add_argument("--out", required=True, help="output .h5")
     ap.add_argument("--method", default="auto", choices=["auto", "fsl", "python"])
-    ap.add_argument("--ref", default="middle", help="'middle', 'mean' or a frame index")
+    ap.add_argument("--ref", default="middle", help="'middle', 'mean' or a frame index (after --n-discard)")
     ap.add_argument("--n-discard", type=int, default=0, help="leading frames to drop")
     ap.add_argument("--order", type=int, default=3, help="resampling spline order")
     ap.add_argument("--voxel-size", type=float, nargs=3, metavar=("DX", "DY", "DZ"),
@@ -56,8 +56,12 @@ def main(argv=None) -> None:
     vox = tuple(a.voxel_size) if a.voxel_size else voxel_size_from_sidecar(a.recon)
     if vox is None:
         raise SystemExit("no voxel size: no .json sidecar next to the recon, pass --voxel-size")
+    if a.ref not in ("middle", "mean") and not a.ref.isdigit():
+        ap.error("--ref: 'middle', 'mean' or a frame index")
     ref = a.ref if a.ref in ("middle", "mean") else int(a.ref)
     with h5py.File(a.recon, "r") as f:
+        if a.ref.isdigit() and ref >= f["X_recon"].shape[3] - a.n_discard:
+            ap.error(f"--ref {ref}: only {f['X_recon'].shape[3] - a.n_discard} frames")
         X_recon = read_frames(f["X_recon"], slice(a.n_discard, None))
         X = read_frames(f["X"], slice(a.n_discard, None)) if "X" in f and f["X"].ndim == 5 else None
 
@@ -77,8 +81,8 @@ def main(argv=None) -> None:
 
     res = correct_motion(X_recon, vox, ref=ref, method=a.method, order=a.order, progress=progress)
     fd = res.framewise_displacement_mm
-    print(f"{res.method}: max |t| {np.abs(res.params[:, 3:]).max():.2f} mm, "
-          f"max |r| {np.degrees(np.abs(res.params[:, :3]).max()):.2f} deg, "
+    print(f"{res.method}: max translation {np.abs(res.params[:, 3:]).max():.2f} mm, "
+          f"max rotation {np.degrees(np.abs(res.params[:, :3]).max()):.2f} deg, "
           f"mean FD {fd.mean():.3f} mm")
     series = res.series
     comps = None
@@ -110,6 +114,7 @@ def main(argv=None) -> None:
         f.create_dataset("motion/matrices", data=res.matrices)
         f.create_dataset("motion/params", data=res.params)
         f.create_dataset("motion/ref", data=res.ref)
+        f.create_dataset("motion/framewise_displacement_mm", data=fd)
         f.attrs["motion_method"] = res.method
         f.attrs["n_discard"] = a.n_discard
         f.attrs["source"] = os.path.abspath(a.recon)

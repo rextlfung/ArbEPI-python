@@ -115,6 +115,32 @@ def _compute_schedules(
     return schedules, parts
 
 
+def _played_volume_tr(params: Params, min_tr: float) -> float:
+    return max(params.volume_tr, params.Nshots * min_tr)
+
+
+def _summary(
+    params: Params, seqname: str, te: float, echo_spacing: float, min_te: float, min_tr: float
+) -> str:
+    """What generate_arbepi built, and whether the prescribed TE and volume_tr were reached."""
+    volume_tr, min_volume_tr = _played_volume_tr(params, min_tr), params.Nshots * min_tr
+    lines = [
+        f'{seqname}: {params.Nframes} frames x {params.Nshots} shots x ETL {params.ETL} '
+        f'(R = {params.R:.4g}, {params.epi_trajectory}), {params.Nframes * volume_tr:.1f} s',
+        f'  TE {te * 1e3:.2f} ms (minimum {min_te * 1e3:.2f}), '
+        f'echo spacing {echo_spacing * 1e6:.0f} us, '
+        f'per-shot TR {volume_tr / params.Nshots * 1e3:.2f} ms (minimum {min_tr * 1e3:.2f}), '
+        f'volume TR {volume_tr:.4f} s (minimum {min_volume_tr:.4f})',
+    ]
+    if params.TE < min_te:
+        lines.append(f'  WARNING: TE {params.TE * 1e3:.2f} ms is below the minimum, so the sequence '
+                     f'plays {min_te * 1e3:.2f} ms.')
+    if params.volume_tr < min_volume_tr:
+        lines.append(f'  WARNING: volume_tr {params.volume_tr:.4f} s is below the minimum, so the '
+                     f'sequence plays {volume_tr:.4f} s. Set volume_tr >= {min_volume_tr:.4f}.')
+    return '\n'.join(lines)
+
+
 def generate_arbepi(omegas: np.ndarray, params: Params, seqname: str = 'ArbEPI') -> pp.Sequence:
     """
     Parameters
@@ -299,6 +325,8 @@ def generate_arbepi(omegas: np.ndarray, params: Params, seqname: str = 'ArbEPI')
         [(schedules + 1).astype(np.float64), schedules_te[..., None]], axis=-1,
     )
 
+    volume_tr = _played_volume_tr(params, min_tr)
+
     # scan_info.mat holds everything preprocess/ and simulate_fmri/ need from
     # this acquisition: the trajectories and schedules above and the scan
     # scalars preprocess.utils.load_seq_params reads (a data record, so those
@@ -312,8 +340,9 @@ def generate_arbepi(omegas: np.ndarray, params: Params, seqname: str = 'ArbEPI')
             'Nx': params.Nx, 'Ny': params.Ny, 'Nz': params.Nz,
             'ETL': params.ETL, 'R': params.R,
             'fov': params.fov,
-            'volume_tr': params.volume_tr,
-            'discard_duration': params.discard_duration,
+            # as played: a volume_tr below the minimum is lengthened to it
+            'volume_tr': volume_tr,
+            'discard_duration': params.n_frames_discard * volume_tr,
             'Nx_degre': params.Nx_degre, 'Ny_degre': params.Ny_degre, 'Nz_degre': params.Nz_degre,
             'fov_degre': params.fov_degre,
             # generate_degre's `c` loop excites every phase encode once per
@@ -339,5 +368,6 @@ def generate_arbepi(omegas: np.ndarray, params: Params, seqname: str = 'ArbEPI')
 
     # Write Pulseq .seq file
     finalize_sequence(seq, params, seqname, params.fov)
+    print(_summary(params, seqname, te_nominal_echo, gro_dur, min_te, min_tr))
 
     return seq

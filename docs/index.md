@@ -1,36 +1,37 @@
 # ArbEPI-python
 
-Fast, vendor-agnostic 3D-EPI MRI sequences from arbitrary 2D `(ky, kz)`
-sampling masks, a pure-Python GE `.pge` exporter, and the preprocessing,
-reconstruction and analysis stages that turn the scanner's data back into
-images and activation maps. A Python/[pypulseq](https://github.com/imr-framework/pypulseq)
-port of the MATLAB ArbEPI.
+Highly accelerated 3D-EPI fMRI from arbitrary 2D `(ky, kz)` sampling masks:
+Pulseq sequences for GE scanners, and the preprocessing, reconstruction,
+motion correction and analysis that turn the raw data into images and
+activation maps. A simulator produces raw data with a known truth for all of it.
 
-New to the project? Read {doc}`start_here`: the steps in order, what each
-needs, and the mistakes people make first.
+**Start with a notebook.** {doc}`notebooks` lists one per task, each with a
+Settings cell to change to your own case; {doc}`_notebooks/quickstart` runs the
+whole pipeline in minutes, without a scanner or a GPU. {doc}`start_here` has
+the steps of a real scan in order.
 
-| I want to... | Read |
-|---|---|
-| see the whole pipeline and what runs where | {doc}`start_here`, {doc}`overview` |
-| generate sequences, pick parameters | {doc}`generate` |
-| use my own sampling mask | {doc}`custom_masks` |
-| understand how echo trains are ordered | {doc}`mask2epi` |
-| export to a GE scanner or copy `.pge` files over | {doc}`ge_export`, {doc}`ge` |
-| turn raw ScanArchives into reconstruction-ready files | {doc}`preprocess` |
-| reconstruct images, and see the cost functions | {doc}`recon` |
-| motion-correct a reconstruction | {doc}`postprocess` |
-| compute task activation maps | {doc}`analyze` |
-| simulate a whole session without a scanner | {doc}`simulate_fmri` |
-| know why a default is what it is | {doc}`design_sequences` and the other design notes |
-| look up a term | {doc}`glossary` |
-| look up a function, class or module | {doc}`api/index` |
+| I want to... | Run | Read |
+|---|---|---|
+| see everything once | {doc}`_notebooks/quickstart` | {doc}`start_here` |
+| design a protocol, check PNS | {doc}`_notebooks/sequence_demo` | {doc}`generate` |
+| use my own sampling mask | {doc}`_notebooks/sequence_demo` | {doc}`custom_masks` |
+| scan: export, copy, organize the files | | {doc}`session`, {doc}`ge_export`, {doc}`ge` |
+| turn raw ScanArchives into reconstruction-ready files | {doc}`_notebooks/preprocess_demo` | {doc}`preprocess` |
+| reconstruct images | {doc}`_notebooks/recon_demo` | {doc}`recon` |
+| reconstruct my own k-space, add a regularizer | {doc}`_notebooks/recon_custom_demo` | {doc}`recon` |
+| get activation maps from a reconstruction | {doc}`_notebooks/analyze_demo` | {doc}`postprocess`, {doc}`analyze` |
+| simulate a session | {doc}`_notebooks/quickstart` | {doc}`simulate_fmri` |
+| understand how echo trains are ordered | {doc}`_notebooks/sequence_demo` | {doc}`mask2epi` |
+| know why a default is what it is | | {doc}`design_sequences` and the other design notes |
+| look up a term, function or module | | {doc}`glossary`, {doc}`api/index` |
 
 ```{toctree}
 :caption: Start
 :maxdepth: 1
 
+notebooks
 start_here
-overview
+Overview <overview>
 glossary
 ```
 
@@ -41,6 +42,7 @@ glossary
 generate
 custom_masks
 mask2epi
+session
 ge_export
 ge
 ```
@@ -54,7 +56,6 @@ recon
 postprocess
 analyze
 simulate_fmri
-notebooks
 ```
 
 ```{toctree}

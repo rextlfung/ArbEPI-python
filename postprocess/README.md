@@ -1,17 +1,26 @@
 # postprocess/ -- operations on `recon/`'s output, before `analyze/`
 
-Prototype. Two operations: inter-frame rigid-body motion correction, and a brain mask applied to the corrected series.
+Two operations (both recent; not yet checked on much real data): inter-frame rigid-body motion correction, and a brain mask applied to the corrected series.
+
+**[`analyze/demo.ipynb`](../analyze/demo.ipynb)** shows both, with the plots to check them.
+Main environment (`uv sync --extra analyze`):
 
 ```
-python -m postprocess --recon <name>_recon.h5 --out <name>_mc_recon.h5 \
+uv run python -m postprocess --recon <name>_recon.h5 --out <name>_mc_recon.h5 \
     [--method auto|fsl|python] [--ref middle|mean|<frame>] [--n-discard N]
 ```
 
 The output has the layout `analyze/` reads (`X_recon`, plus every per-scale
 component `X` of an `mslr` run, all resampled with the same transforms), so
 `python -m analyze --recon <name>_mc_recon.h5 ...` works unchanged. It also
-holds `motion/{matrices,params,ref}`, and `<out>.par` has one line per frame:
-rx ry rz (rad), tx ty tz (mm), about the volume center.
+holds `motion/{matrices,params,ref,framewise_displacement_mm}`, and `<out>.par` has one
+line per frame: rx ry rz (rad), tx ty tz (mm), about the volume center. Framewise
+displacement is Power et al.'s (2012), in mm per frame.
+
+Look at the parameters before using the result: a jump of tens of degrees is a failed
+registration, not motion (compare `--method fsl` and `--method python`). With
+`--n-discard N` the output starts N frames later, so count `analyze --onsets` from
+there, and don't discard again.
 
 ## Brain mask
 

@@ -5,13 +5,15 @@ workspace; there is no Python equivalent of that pattern. Instead,
 ``load_params()`` returns a single ``Params`` dataclass instance that is
 passed explicitly to every function that needs it.
 
-To configure a scan, edit the "USER CONFIGURATION" section near the top of
-``load_params()`` below. Everything under "ADVANCED / DERIVED PARAMETERS"
-is pre-tuned for this sequence's hardware/PNS/timing constraints (see
-CLAUDE.md) and typically doesn't need to change.
+To configure a scan, edit the defaults in ``load_params()``'s signature, or pass
+them as keyword arguments (``load_params(R=8, duration=20)``). Everything under
+"ADVANCED / DERIVED PARAMETERS" is pre-tuned for this sequence's
+hardware/PNS/timing constraints and typically doesn't need to change; if you
+do change one, dataclasses.replace on the result is fine.
 """
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -46,7 +48,7 @@ class WaterExcParams:
 @dataclass
 class Params:
     # =====================================================================
-    # Fields set directly from load_params()'s USER CONFIGURATION section
+    # Fields set directly from load_params()'s arguments
     # (some, like fov/Nx/Ny/Nz/Nshots/TR, are simple derived values kept
     # next to the user-set field they come from).
     # =====================================================================
@@ -197,80 +199,110 @@ class Params:
         return round(self.discard_duration / self.TR)
 
 
-def load_params(output_dir: str = 'output') -> Params:
-    # =================================================================
+def _n_shots(Ny: int, Nz: int, R: float, ETL: int) -> int:
+    """Shots per frame: the floor(Ny * Nz / R) samples of a frame in echo trains of
+    exactly ETL. Raises, naming settings that work, when they don't divide."""
+    n = math.floor(Ny * Nz / R)
+    if n % ETL == 0 and n > 0:
+        return n // ETL
+    etls = sorted((e for e in range(2, n + 1) if n % e == 0), key=lambda e: abs(e - ETL))[:3]
+    rs = []
+    for k in sorted({max(1, n // ETL), n // ETL + 1}):
+        r = f'{Ny * Nz / (k * ETL):.6g}'
+        if math.floor(Ny * Nz / float(r)) == k * ETL:
+            rs.append(r)
+    raise ValueError(
+        f'A frame has floor(Ny*Nz/R) = floor({Ny}*{Nz}/{R}) = {n} samples, which is not a '
+        f'multiple of ETL = {ETL}. Use ETL = {" or ".join(map(str, sorted(etls)))} with this R'
+        + (f', or R = {" or ".join(rs)} with this ETL.' if rs else '.')
+    )
+
+
+def load_params(
+    output_dir: str = 'output',
+    *,
+    # =====================================================================
     # USER CONFIGURATION
     #
-    # Edit the values in this section to set up a scan. Everything under
-    # "ADVANCED / DERIVED PARAMETERS" below is pre-tuned for this
-    # sequence's hardware/PNS/timing constraints (see CLAUDE.md) and
-    # typically doesn't need to change.
-    # =================================================================
-
+    # These defaults are the scan. Edit them here, or override any of them per
+    # call, e.g. from a notebook:
+    #
+    #     params = load_params(N=(72, 72, 48), res=3e-3, R=8, duration=20)
+    #
+    # Overriding here, rather than with dataclasses.replace on the result,
+    # keeps the fields derived from them (Nshots, TR, fa, Nframes, the deGRE
+    # grid, ...) consistent.
+    # =====================================================================
     # Scanner hardware profile: 'GE_MR750' or 'GE_UHP'. See scanners.py.
-    scanner = 'GE_MR750'
-
-    # Spatial parameters: voxel resolution [x, y, z] (m) and acquisition
-    # matrix size [Nx, Ny, Nz]. x/y are the in-plane (readout/phase-encode)
-    # axes, z is the slice-select/partition axis.
-    res = np.array([2.4, 2.4, 2.4]) * 1e-3
-    N = np.array([90, 90, 60])
+    scanner: str = 'GE_MR750',
+    # Voxel size [x, y, z] (m; one number for isotropic) and matrix size
+    # [Nx, Ny, Nz]. x is the readout, y the phase-encode and z the
+    # slab-select/partition axis. The field of view is N * res.
+    res: float | Sequence[float] = (2.4e-3, 2.4e-3, 2.4e-3),
+    N: Sequence[int] = (90, 90, 60),
+    # Nominal echo time, s. If it is below the minimum that ETL, R, the
+    # resolution, scanner and slews allow, the sequence plays the minimum
+    # instead and says so: read the summary generate_arbepi prints.
+    TE: float = 30e-3,
+    # Time to acquire one full 3D volume (all shots), s. Below the minimum
+    # (Nshots x the per-shot minimum TR) the sequence plays the minimum
+    # instead and says so. The default is the fastest the default protocol
+    # allows, rounded up to the ms (per-shot minimum 50.524 ms x 10 shots).
+    # TE, ETL, R, the resolution, the slews, the spoilers, the excitation,
+    # epi_trajectory and the mask all move the minimum ('laminar' needs
+    # 51.39 ms/shot here, for its larger blips).
+    volume_tr: float = 0.506,
+    # Scan duration over all frames, s.
+    duration: float = 60,
+    # Tissue T1, s: sets the Ernst flip angles.
+    T1: float = 1.3,
+    # Warm-up frames to discard at the start of the scan. They are acquired
+    # and kept in the data; preprocess/ records the count, and EPIcal plays
+    # dummy shots for the same duration.
+    n_frames_discard: int = 0,
+    # Echo train length (echoes per shot). The samples of a frame,
+    # floor(Ny * Nz / R), must be a multiple of it.
+    ETL: int = 54,
+    # Your own (ky, kz[, t]) sampling mask: a .mat file holding a 0/1 array,
+    # (Ny, Nz) or (Ny, Nz, Nframes), under custom_mask_key. It replaces R,
+    # sampling_method and seed (R and Nshots then follow from the mask). See
+    # README.md's "Using custom ky-kz-t sampling masks".
+    custom_mask_path: str | None = None,
+    custom_mask_key: str = 'samp',
+    # Acceleration factor of the (ky, kz) sampling pattern.
+    R: float = 10,
+    # ky-kz(-t) sampling pattern: 'pd' (Poisson-disc, recommended), 'caipi',
+    # 'ticaipi', or 'rand'. See sample/gen_sampling_masks.py.
+    sampling_method: str | None = 'pd',
+    # Sampling-mask RNG seed: an int for a reproducible mask (every PNS/timing
+    # number quoted in the documentation uses 0), None for a fresh one.
+    seed: int | None = 0,
+    # Echo-train ordering within each shot: 'radial' (every shot sweeps
+    # through k-space center as one spoke) or 'laminar' (ky non-decreasing
+    # rows). It's unclear which gives better images; see lib/mask2epi.py.
+    epi_trajectory: str = 'radial',
+    # Fat suppression: 'water' (slab-selective binomial 1-3-3-1 water
+    # excitation) or 'fatsat' (fat-sat pulse + crusher before a sinc
+    # excitation, every shot). 'water' has a 7-8 ms shorter per-shot minimum
+    # TR and a 1.1 ms longer minimum TE, and tips off-resonant water less
+    # (lib/make_water_excitation.py); 'fatsat' needs volume_tr >= 0.586 s at
+    # the default protocol.
+    excitation: str = 'water',
+    # Receive coil channels: sets the length of the noise prescan.
+    Ncoils: int = 32,
+    # PNS channel weights: the IEC 60601-2-33:2022 values for human scanning.
+    # (0, 0, 0) disables the PNS check and is for phantoms only.
+    PNSwt: Sequence[float] = (0.8, 1.0, 0.7),
+) -> Params:
+    """The scan's Params: the user configuration above plus everything derived from it."""
+    res = np.array(np.broadcast_to(np.asarray(res, dtype=float), 3))
+    N = np.array(N, dtype=int)
     fov = N * res
     Nx, Ny, Nz = int(N[0]), int(N[1]), int(N[2])
+    PNSwt = np.array(PNSwt, dtype=float)
 
-    # Nominal echo time, s. The minimum achievable TE depends on ETL, R,
-    # resolution, scanner and the slews below (at the current defaults it
-    # is well under 30 ms), and raising ETL, lowering R, or finer resolution
-    # can push it past this value. calc_te_tr_delays only *warns* and then
-    # silently uses the minimum instead, so check its output after changing
-    # any of the above.
-    TE = 30e-3
-    # Time to acquire one full 3D volume (all shots), s. Must clear min_tr
-    # (Nshots * per-shot min TR, printed as a warning by calc_te_tr_delays
-    # if not -- it then silently plays the longer TR). Set to the fastest
-    # achievable, rounded up to the next ms (explicit user decision,
-    # 2026-09-30): measured at the ETL=54/R=10/Nx=90/res=2.4mm/TE=30ms
-    # water-excitation defaults (seed=0, slews below), min_tr = 50.524
-    # ms/shot * 10 shots = 505.24 ms. Any change to TE, ETL, R, resolution,
-    # the slews, the spoilers, the excitation mode, epi_trajectory or the
-    # mask seed moves this minimum (e.g. 'laminar' needs 51.71 ms/shot, for
-    # its larger blips); re-measure (min_tr from calc_te_tr_delays) and
-    # update.
-    volume_tr = 0.506
-    # Total scan duration across all frames/timepoints, s.
-    duration = 60
-    # Tissue T1, s -- used below to compute the Ernst-angle flip angle.
-    T1 = 1.3
-
-    # Frames to discard at the start of the scan (steady-state warm-up), the
-    # same warm-up as a duration in s (derived: n_frames_discard * volume_tr),
-    # and the resulting number of acquired frames. EPIcal plays dummy shots
-    # for the same duration (sequences/EPIcal.py). Params.n_frames_discard
-    # reads it back (preprocess/ records it as an attribute). Hoisted up from the
-    # "ADVANCED / DERIVED PARAMETERS" section below -- unlike Nshots,
-    # Nframes depends only on duration/volume_tr/discard_duration, not on
-    # R/ETL/the sampling mask -- so a custom mask's own time-frame count
-    # (below) can be validated against it immediately.
-    n_frames_discard = 0
     discard_duration = n_frames_discard * volume_tr
     Nframes = round((duration + discard_duration) / volume_tr)
-
-    # Echo train length (number of echoes acquired per shot).
-    ETL = 54
-
-    # Custom ky-kz(-t) sampling mask (optional): path to a collaborator-
-    # provided .mat file holding an externally-designed 0/1 sampling mask
-    # (2D (Ny, Nz), reused every frame, or 3D (Ny, Nz, Nframes),
-    # time-resolved), loaded via sample/external_mask.py's
-    # load_external_mask -- see README.md's "Using custom ky-kz-t sampling
-    # masks" section. When set, this replaces gen_sampling_masks (and the
-    # R/sampling_method/seed fields below) entirely: R and Nshots are
-    # instead derived from the mask's own per-frame sample count (R purely
-    # for display/scan_info.mat bookkeeping at that point -- no longer a
-    # design input), and sampling_method/seed go unused. Leave None to use
-    # the built-in sampling_method/seed/R path instead.
-    custom_mask_path = None  # e.g. 'my_custom_mask.mat'
-    custom_mask_key = 'samp'  # variable name inside that .mat file
 
     if custom_mask_path is not None:
         custom_omegas, Nshots, R = resolve_custom_omegas(
@@ -280,45 +312,13 @@ def load_params(output_dir: str = 'output') -> Params:
         seed = None
     else:
         custom_omegas = None
-
-        # Acceleration factor applied to the (ky, kz) sampling pattern.
-        R = 10
-        Nshots = math.ceil(Ny * Nz / R / ETL)
-
-        # ky-kz(-t) sampling pattern: 'pd' (Poisson-disc, recommended), 'caipi',
-        # 'ticaipi', or 'rand'. See sample/gen_sampling_masks.py.
-        sampling_method = 'pd'
-        # Sampling-mask RNG seed: an int for a reproducible mask across runs
-        # (every PNS/timing number quoted in CLAUDE.md/README uses seed=0), or
-        # None for a fresh, unseeded mask every run.
-        seed = 0
-
-    # Echo-train ordering within each shot: 'radial' (every shot sweeps
-    # through k-space center as one spoke) or 'laminar' (ky non-decreasing
-    # rows, ported from the original MATLAB repo). It's still unclear which
-    # gives better image quality -- see lib/mask2epi.py's module docstring
-    # for the tradeoffs.
-    epi_trajectory = 'radial'
-
-    # Fat suppression: 'fatsat' (spectrally selective fat-sat pulse + crusher
-    # before the slab-selective sinc excitation, every shot) or 'water'
-    # (slab-selective binomial 1-3-3-1 water excitation, no fat-sat or crusher:
-    # 7.3 ms shorter per-shot min TR and 1.1 ms longer min TE on the default
-    # protocol, but water off resonance gets less flip -- see
-    # lib/make_water_excitation.py and `water_exc` below). Dropping the crusher
-    # also halves the random spoiling between excitations (only the
-    # post-readout spoiler remains), which spoil_cycles_min/max below account
-    # for. 'water' is the default since 2026-09-30 (explicit user decision).
-    excitation = 'water'
-
-    # Number of receive coil channels (used for the noise prescan).
-    Ncoils = 32
+        Nshots = _n_shots(Ny, Nz, R, ETL)
 
     # =================================================================
     # ADVANCED / DERIVED PARAMETERS
     #
-    # Pre-tuned for this sequence's hardware/PNS/timing constraints (see
-    # CLAUDE.md). Usually don't need to change these.
+    # Pre-tuned for this sequence's hardware/PNS/timing constraints.
+    # Usually don't need to change these.
     # =================================================================
 
     spec = SCANNERS[scanner]
@@ -380,13 +380,6 @@ def load_params(output_dir: str = 'output') -> Params:
     ro_slew_rise = 155.0  # POPE-throttled ramp-up
     ro_slew_fall = 190.0  # ramp-down; see above
     blip_slew = 200.0  # tuned jointly with rise/fall above; re-sweep after any protocol change
-
-    # PNS channel weights: the IEC 60601-2-33:2022-recommended
-    # [0.8, 1.0, 0.7] for human scanning, or [0, 0, 0] to disable the PNS
-    # check entirely for phantom scanning. See CLAUDE.md's "PNS finding
-    # history" before changing this away from the human default.
-    PNSwt = np.array([0.8, 1.0, 0.7])  # human
-    # PNSwt = np.array([0.0, 0.0, 0.0])  # phantom
 
     TR = volume_tr / Nshots
 

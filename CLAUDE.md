@@ -5,9 +5,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## What this is
 
 Python/pypulseq port of [../ArbEPI](../ArbEPI) (MATLAB/Pulseq). Generates
-fast, vendor-agnostic 3D-EPI MRI pulse sequences from arbitrary 2D
+fast 3D-EPI MRI pulse sequences (Pulseq; GE rasters, GE export) from arbitrary 2D
 `(ky, kz)` sampling masks in the phase-encode-partition plane. Only entry
-points and global config (`main.py`, `demo.ipynb`, `params.py`,
+points and global config (`main.py`, `quickstart.ipynb`, `demo.ipynb`, `params.py`,
 `scanners.py`) sit at the repo root, mirroring `../ArbEPI` having `params.m`/`main.m` directly
 at its own root — everything else lives under
 `lib/`/`sequences/`/`sample/`/`plot/`/`ge/` (plus the
@@ -39,6 +39,28 @@ docs/pipeline/make_pipeline.py`) in the same commit.
 `.py`/`.jl` files, not a diagram that has drifted from what the code does, so
 check the picture itself too.
 
+## Demo notebooks
+
+The notebooks are the main way in (user preference: learn a toolbox from its
+demo notebook, then generalize it), so the README, `docs/index.md`,
+`docs/notebooks.md` and each package README point to them first. Each one opens
+with a table (environment, how to start it, data, run time, what to change) and
+has one Settings cell; keep both when editing, and keep the notebooks runnable.
+
+| Notebook | Runs in | Re-execute with |
+|---|---|---|
+| `quickstart.ipynb` | `.venv-simulate`, CPU, ~5 min | nbclient in that venv |
+| `demo.ipynb` | `.venv`, ~1 min | `uv run --with nbconvert --with ipykernel jupyter nbconvert --to notebook --execute --inplace demo.ipynb` |
+| `analyze/demo.ipynb` | `.venv` (`--extra analyze`), ~1 min (2 without FSL) | same, with `--extra analyze` |
+| `recon/demo_custom.ipynb` | `.venv-recon`, CPU, ~2 min | `uv run --extra recon --with nbconvert ...` |
+| `preprocess/demo.ipynb` | `.venv-preprocessing` (GERecon, `20260915ball`), ~10 min | set `PREPROCESS_DEMO_OUTDIR` so the session's files aren't overwritten |
+| `recon/demo.ipynb` | `.venv-recon`, GPU, `20260915ball`, ~12 min | as `demo_custom` |
+| `simulate_fmri/demo.ipynb` | `.venv-simulate`, GPU, hours from nothing | only with the study on disk |
+
+A change that alters what a notebook calls or shows means re-executing it in the
+same commit (the first four need nothing but the repo). A new notebook goes in
+`docs/conf.py`'s `NOTEBOOKS`, `docs/notebooks.md` and the README's table.
+
 ## Documentation site
 
 The Read the Docs site is Sphinx + MyST + furo, configured by
@@ -49,11 +71,11 @@ Markdown, not copies: a page in `docs/` holds marker lines
 level -->` for one section, matched by heading prefix; see
 `docs/readme_pages.py`), and a `source-read` hook swaps in that text,
 rewriting links to the page that now holds the target heading, other repo
-paths to GitHub, and the `<picture>` diagram to light/dark images. So
+paths to GitHub, demo notebooks to their pages, and the `<picture>` diagram to light/dark images. So
 renaming a heading that a marker names breaks the build with "no heading
 starting ..."; keep the markers in step. The per-package READMEs are the
 guides, the root README is split into pages by `## ` section
-(`generate`, `custom_masks`, `mask2epi`, `ge_export`, `background`), and the
+(`notebooks`, `generate`, `session`, `custom_masks`, `mask2epi`, `ge_export`, `background`), and the
 **design notes** (`docs/design_*.md`) are the `###` sections of this file
 that hold design history (Data flow, Index convention, `.mat` format, Key
 design decisions, GE export, the `preprocess/`/`recon/`/`postprocess/`/
@@ -61,8 +83,8 @@ design decisions, GE export, the `preprocess/`/`recon/`/`postprocess/`/
 (commit conventions, commands, this one) are not published. A new `###`
 section here is not published until a design page names it. The reconstruction
 cost functions (LaTeX) live in `recon/README.md`'s "The optimization
-problem", so GitHub and the site render the same text. `start_here.md` and
-`glossary.md` are the only hand-written pages; update them when a stage, a
+problem", so GitHub and the site render the same text. `index.md`, `start_here.md`
+and `glossary.md` are the only hand-written pages; update them when a stage, a
 venv or a term changes. The API reference is `autosummary :recursive:` over
 the packages listed in `docs/api/index.md`, so new modules appear on their
 own; docs builds mock only what cannot be installed
@@ -350,7 +372,12 @@ again (the epsilon fix applies at either value).
 **`params.py`**'s `load_params()` replaces MATLAB's `params.m` (which
 injected variables into the caller's workspace — no Python equivalent).
 Returns a single `Params` dataclass, passed explicitly to every function
-that needs it. `Params.sys` (a pypulseq `Opts`) is a mutable object shared
+that needs it. The user configuration is the keyword-only arguments of
+`load_params` (2026-12-01; it was local variables in the body): edit the
+defaults there, or pass overrides (`load_params(R=8, duration=20)`, what the
+notebooks do). Overriding there, not with `dataclasses.replace`, keeps
+`Nshots`/`TR`/`fa`/`Nframes`/the deGRE grid consistent; `replace` is fine for
+fields nothing is derived from (`Nframes`, `output_dir`, the slews). `Params.sys` (a pypulseq `Opts`) is a mutable object shared
 across all four sequence-generation calls — anywhere the original MATLAB
 did `systmp = sys; systmp.maxGrad = ...` (a value-semantics copy in MATLAB),
 the Python port must `copy.deepcopy(sys)` first (see
@@ -358,9 +385,8 @@ the Python port must `copy.deepcopy(sys)` first (see
 mutating the shared system object.
 
 **Hardware limits come from one place: `scanners.py`'s `ScannerSpec`.**
-`load_params()` looks up a `ScannerSpec` from its body-level `scanner`
-variable (currently `'GE_MR750'` or `'GE_UHP'`, edit directly in
-`params.py` to change) and stores it as `params.spec`; `sys.max_grad`/`sys.max_slew`
+`load_params()` looks up a `ScannerSpec` from its `scanner` argument
+(currently `'GE_MR750'` or `'GE_UHP'`) and stores it as `params.spec`; `sys.max_grad`/`sys.max_slew`
 (used for `.seq` generation) and `ge/check.py`/`ge/writeceq.py`'s
 hardware/PNS/acoustics checks (used by `ge/ge_export.py`'s `--ge` path, pure
 Python, see below) both read from that same `ScannerSpec` instance, so
@@ -383,8 +409,12 @@ them, so infeasibility surfaces immediately rather than after several full
 exports have already run.
 
 **`calc_te_tr_delays.py` only warns, never raises**, if the prescribed
-`TE`/`TR` are unachievable — it silently falls back to zero padding delay,
-so the sequence still builds with the *wrong* TE/TR baked in. Whether a
+`TE`/`TR` are unachievable — it falls back to zero padding delay with a warning,
+so the sequence still builds with the *wrong* TE/TR baked in. `generate_arbepi`
+prints a summary with the achieved values, the minimums and a WARNING line
+for each that was missed, and `scan_info.mat`'s `volume_tr` is the played one
+(a prescribed one below the minimum used to be stored as is, and reached
+`recon --hp-weight` and `simulate_fmri/`; `discard_duration` scales with it). Whether a
 given `TE`/`TR`/`ETL` combination is achievable is a coupled, non-monotonic
 function of `ETL` (shorter helps `min_te`, hurts `min_tr` since fewer
 shots share the fixed `volume_tr` budget) and the actual per-shot ky/kz
@@ -397,10 +427,8 @@ this fixed.
 
 **`mask2epi_laminar`/`mask2epi_radial`'s `Nshots*ETL` must exactly equal
 the sampling mask's total sample count** (asserted at the top of each) —
-`Nshots = ceil(Ny*Nz/R/ETL)` doesn't guarantee this holds for an arbitrary
-`ETL`; picking a new `ETL` without also checking this divides-evenly
-constraint will crash either function, not just produce a suboptimal
-schedule.
+`load_params` raises (`_n_shots`) when `floor(Ny*Nz/R)` is not a multiple of
+`ETL`, naming values that are.
 
 ### GE `.pge` export -- fully ported to Python, no MATLAB round trip
 
@@ -717,7 +745,7 @@ no longer called them, for the same reason.
   feasibility check; its saved outputs are from the shipped defaults, so
   re-run it (`uv run --with nbconvert --with ipykernel jupyter nbconvert
   --to notebook --execute --inplace demo.ipynb`) after changes that
-  alter the plots. It replaced README's old Demo section and its static
+  alter the plots. Its section 2 builds and loads a custom mask. It replaced README's old Demo section and its static
   `docs/demo/` images.
 - **Poisson-disc sampling** (`sample/pd_sample.py`): a local
   reimplementation of `sigpy.mri.poisson`'s algorithm, not a dependency on
@@ -742,7 +770,7 @@ no longer called them, for the same reason.
   + broadcast, independently unit-tested in `tests/test_custom_mask.py`
   without building a full sequence) is wired into the top-level flow via
   `params.py`'s `custom_mask_path`/`custom_omegas` dataclass fields (plus a
-  `custom_mask_key` local variable inside `load_params()` that selects the
+  `custom_mask_key` argument of `load_params()` that selects the
   `.mat` variable name, not itself stored on `Params`): when
   `custom_mask_path` is set, `load_params()` calls
   `resolve_custom_omegas` itself (broadcasting a static 2D mask across
@@ -1034,6 +1062,7 @@ of older modules; see git history for those):
 | `utils.py` | I/O (`read_frames_cropped`, `load_*`, `load_and_gather_ksp`, `save_result`, ...), operator norms (`estimate_spectral_norm`, `check_operator_unitary`), `tsnr_report` (`python -m recon.utils tsnr`) |
 | `studies.py` | the one-off `sweep`/`benchmark`/`validate` analyses (`python -m recon.studies ...`) |
 | `demo.ipynb` | runs every recon type on `20260915ball/2_6x_2.4mm` |
+| `demo_custom.ipynb` | own k-space (the `_preprocessed.h5` layout), own regularizer, on a synthetic dataset |
 
 Outputs land in `<datdir>/recon/sense_<reg>[_b0|_b0r2star]/` and
 `<datdir>/recon/rss/` (older runs used `sense_lowrank*/` -- `--reg mslr` was

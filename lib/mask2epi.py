@@ -991,6 +991,7 @@ def _radial_plan(mask: np.ndarray, ETL: int, Nshots: int, deltak: Sequence[float
     folded = np.mod(theta, np.pi)  # [0, pi); folds opposite points together
     sort_idx = np.argsort(folded, kind='stable')
     n = len(sort_idx)
+    assert n == Nshots * ETL, f'Number of samples ({n}) must equal Nshots*ETL ({Nshots * ETL})'
     fs = folded[sort_idx]
     unwrapped = np.concatenate([fs, fs + np.pi])
     if tau0 is None:

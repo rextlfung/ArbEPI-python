@@ -125,3 +125,22 @@ def test_cli_writes_maps(recon_file, tmp_path, capsys):
     assert (tmp_path / "o" / "x_scale1_z.nii.gz").exists()
     assert (tmp_path / "o" / "x_sum_t.nii.gz").exists()
     assert "scale1: dof" in capsys.readouterr().out
+
+
+def test_bad_inputs_are_loud(recon_file, tmp_path):
+    with pytest.warns(UserWarning, match="outside the run"):
+        analyze_recon(recon_file, ExperimentParams.block(TR, [*ONSETS, 1e5], DUR),
+                      brain="threshold")
+    import shutil
+
+    bare = str(tmp_path / "bare_recon.h5")
+    shutil.copy(recon_file, bare)  # without its .json
+    with pytest.warns(UserWarning, match="no voxel size"):
+        assert read_recon(bare).voxel_size_mm == (1.0, 1.0, 1.0)
+
+
+def test_scales_all_without_components_is_the_sum(tmp_path):
+    fn = str(tmp_path / "plain_recon.h5")
+    with h5py.File(fn, "w") as f:
+        f["X_recon"] = np.ones(SHAPE + (4,), np.float32)
+    assert list(read_recon(fn, scales=("all",), voxel_size_mm=(1, 1, 1)).series) == ["sum"]
