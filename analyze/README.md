@@ -38,6 +38,9 @@ uv run python -m analyze --recon <datdir>/recon/sense_mslr_b0/<seq>_recon.h5 \
   warm-up frames are still in the file, unless `recon.sense --frames` or
   `postprocess --n-discard` left them out. Drop them in one place only.
 - `--voxel-size`: mm, if there is no `.json` next to the `.h5`.
+- `--image X_recon_shrunk`: analyze an `--reg mslr` reconstruction's image before
+  unshrinking (`recon.unshrink`); `analyze.compare` takes the same as
+  `LABEL=<file>.h5::X_recon_shrunk`.
 - `--scales`: `sum` (the summed image, default), component indices
   (`--reg mslr` runs), or `all` (the sum and every component).
 - `--mask`: `auto` (FSL `bet` if on `PATH`, else `brainextractor`), `fsl`,

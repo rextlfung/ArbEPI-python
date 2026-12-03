@@ -205,7 +205,7 @@ def main(argv=None) -> None:
 
     ap = argparse.ArgumentParser(prog="python -m analyze.compare",
                                  description=__doc__.split("\n\n")[0])
-    ap.add_argument("--recon", nargs="+", required=True, metavar="LABEL=PATH",
+    ap.add_argument("--recon", nargs="+", required=True, metavar="LABEL=PATH[::X_recon_shrunk]",
                     help="reconstructions to compare, as label=<name>_recon.h5")
     ap.add_argument("--tr", type=float, default=None,
                     help="volume TR (s); default: the first recon's .json sidecar")

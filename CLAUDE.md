@@ -1159,6 +1159,19 @@ aliasing, forced `GC.gc()`/`CUDA.reclaim()`); it is kept instead of
 mirtorch's own `POGM`, which has no FPGM/PGM variants and different
 restart/stopping rules.
 
+**Unshrinking** (`recon/unshrink.py`, `--unshrink`, on by default; 2026-12-03, user
+decision after reading the source): Mazumder, Hastie & Tibshirani, JMLR 2010, Section 7,
+eq. 25 -- keep the converged solution's singular vectors, refit its singular values to
+the data without the penalty (CG on the solver's own smooth term, real coefficients, at
+most 30 iterations). The components refit are those the last prox kept, on its grid
+(`MultiScaleLowRank.last_shifts`), so there is no rank cutoff. The solver's own image is
+kept as `X_recon_shrunk` (`X_shrunk` with several scales; user decision: compare the
+two first, drop it if storage becomes a problem), `--init` continues from it, and
+`analyze --image X_recon_shrunk` / `postprocess` carry it. Not eq. 26 (r x r per patch:
+over-fitting risk, per the paper). Measured first in `20261123_mslr_validation` (study
+script `debias_b0.py`, fixed grid, 0.02 lambda rank cut): injected 3% activation, R 10,
+lambda 2 x floor, amplitude 0.87 / 0.66 -> 0.99 / 0.83 (123 / 19 voxels), t -8% / +9%.
+
 **Cycle spinning** (`MultiScaleLowRank(cycle_spin_seed=...)`, 2026-10-16, user request;
 on by default with non-overlapping patches since 2026-12-01, user decision,
 `--no-cycle-spin` / `cycle_spin_seed=None` for a fixed grid): one shift per

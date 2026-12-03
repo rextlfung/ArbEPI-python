@@ -355,7 +355,7 @@ def test_run_sense_init_continues_a_pgm_run_exactly(tmp_path):
     fn_ksp, fn_smaps = _write_synthetic_dataset(tmp_path, Nx, Ny, Nz, Nc, Nt, R=3.0)
     kw = dict(fn_ksp=fn_ksp, fn_smaps=fn_smaps, patch_sizes=[(4, 4, 4)], strides=[(4, 4, 4)],
               sigma1A=1.0, device=DEVICE, mom="pgm", conv_tol=0.0, lambda_global=0.05,
-              cycle_spin_seed=None)
+              cycle_spin_seed=None, unshrink=False)
     whole = run_sense(niters=15, **kw)
     first = run_sense(niters=10, **kw)
     fn_init = str(tmp_path / "first.h5")

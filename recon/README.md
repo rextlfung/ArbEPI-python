@@ -210,6 +210,11 @@ needs little. If it does not fit: fewer `--frames` at a time, `--dc-chunk`, `--m
   hold it, as `omega`, broadcast over kx). PDHG always runs its
   `--niter` iterations, so read its trace for convergence: the primal objective
   is not monotone in a primal-dual method, only its trend is meaningful.
+- `--reg mslr` (unshrunk by default, see "Unshrinking" below): `X_recon` and `X`
+  are the unshrunk solution; `X_recon_shrunk` (and `X_shrunk`, with more than one
+  scale) the solver's own. `--init` continues from the shrunk one. `analyze` and
+  `postprocess` read the shrunk image with `--image X_recon_shrunk` or a
+  `<file>.h5::X_recon_shrunk` path.
 
 Image intensities are **not quantitative**: the data and operator scalings
 described below are not undone.
@@ -469,6 +474,37 @@ $$g(X_1,\dots,X_K) = \sum_k \lambda_k \sum_{\text{patches } b} \|P_b(X_k)\|_*$$
   `--conv-tol` (default 1e-5); `--conv-tol 0` always runs `--niter`.
 - If it runs out of memory it falls back to FPGM, then PGM, then the CPU
   ([Running out of memory](#running-out-of-memory)).
+
+### Unshrinking (`unshrink.py`, `--unshrink`, on by default)
+
+Soft-thresholding singular values shrinks every kept component by λ, so a
+low-rank solution is biased low, small activations most. After the solver,
+`recon.unshrink` keeps the solution's singular vectors and refits its singular
+values to the data without the penalty: Mazumder, Hastie & Tibshirani, "Spectral
+regularization algorithms for learning large incomplete matrices", *JMLR* 11
+(2010), Section 7, eq. 25 (<https://www.jmlr.org/papers/v11/mazumder10a.html>).
+
+- The components refit are the ones the last thresholding step kept, on its own
+  patch grid (its cycle-spinning shift is recorded): no rank cutoff to choose.
+- The refit is linear least squares in real singular values (a negative value
+  flips a component, as in the paper), solved by conjugate gradient from the
+  shrunk values on the solver's own smooth term (data consistency, plus the
+  temporal high-pass penalty if set): one forward and one adjoint operator per
+  iteration, at most 30, stopping once the residual of the normal equations
+  falls below 10⁻³ of its start.
+- Not their eq. 26 (a full r × r matrix per patch): more parameters, and they
+  warn it may over-fit.
+- With overlapping patches the solver averages them, so patch ranks are not
+  exact and the refit is approximate (a message says so); the default
+  non-overlapping, cycle-spun grid has none of this.
+- `--no-unshrink` turns it off. The `.json` records the iterations, the ratio of
+  refit to shrunk singular values per scale, and the data cost before and after.
+
+Measured before it was added (study `20261123_mslr_validation`: a real human run,
+3% activation injected through the forward model, B0, POGM, λ = 2 × the noise
+floor): amplitude of a 123-voxel / 19-voxel activation 0.87 / 0.66 → 0.99 / 0.83
+at R = 10 and 0.91 / 0.75 → 0.99 / 0.94 at R = 6; GLM t of the large region down
+8%, of the small one up 6–9%. It restores amplitude, not SNR.
 
 ### Scaling, so that λ means what the paper says
 

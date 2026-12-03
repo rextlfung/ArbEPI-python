@@ -45,6 +45,7 @@ from recon.regularizers import (
     WaveletTV,
 )
 from recon.solvers import ChunkedDataFidelity, cg, pdhg, pogm_restart
+from recon.unshrink import unshrink as unshrink_svs
 from recon.utils import (
     estimate_spectral_norm,
     load_and_gather_ksp,
@@ -79,6 +80,10 @@ class ReconResult:
     # name -> array of per-iteration diagnostics beyond the lists above (PDHG: iter, dc_cost,
     # reg_cost, rel_change; CG: rel_residual). Per-frame solvers: leading frame axis.
     trace: dict = field(default_factory=dict)
+    # mslr with unshrink: the solution before its singular values were refit (X and X_recon
+    # are then the unshrunk ones); X_shrunk only with more than one scale.
+    X_recon_shrunk: torch.Tensor | None = None
+    X_shrunk: torch.Tensor | None = None
 
 
 def _build_operator(smaps_chw, omega, grid, frames, device, fn_ksp, fn_b0map, r2star_map,
@@ -189,10 +194,17 @@ def run_sense(**kwargs) -> ReconResult:
     default (seed 0). None keeps the grid fixed. patch_sizes/strides are then meant
     to be non-overlapping (stride = patch).
 
-    fn_init (mslr): a recon .h5 of the same frames and scales (its `X`) to start
-    from instead of A^H y, i.e. to run more iterations of an earlier result. PGM
-    has no momentum, so a PGM continuation equals the longer run; FPGM/POGM
-    restart their momentum.
+    unshrink (mslr, default on): after the solver, keep the singular vectors of the
+    solution and refit its singular values to the data without the penalty
+    (recon.unshrink; Mazumder, Hastie & Tibshirani, JMLR 2010, eq. 25), which undoes
+    the soft threshold's shrinkage. X / X_recon are then the unshrunk solution, and
+    X_recon_shrunk (and X_shrunk with several scales) the solver's own.
+
+    fn_init (mslr): a recon .h5 of the same frames and scales to start from instead
+    of A^H y, i.e. to run more iterations of an earlier result: its shrunk solution
+    (X_shrunk, or X_recon_shrunk for one scale, or X if neither). PGM has no
+    momentum, so a PGM continuation equals the longer run; FPGM/POGM restart their
+    momentum.
 
     dc_chunk (mslr): when set, k-space stays in host memory and the data-consistency
     cost and gradient are computed this many frames at a time
@@ -256,6 +268,7 @@ def _run_sense_once(
     mom: str | None = None,
     conv_tol: float = 1e-5,
     cycle_spin_seed: int | None = 0,
+    unshrink: bool = True,
     fn_init: str | None = None,
     dc_chunk: int | None = None,
     normalize_operator: bool = True,
@@ -378,7 +391,12 @@ def _run_sense_once(
     init_X = None
     if fn_init is not None:
         with h5py.File(fn_init, "r") as f:
-            init_X = torch.from_numpy(f["X"][()]).to(device)
+            if "X_shrunk" in f:
+                init_X = torch.from_numpy(f["X_shrunk"][()]).to(device)
+            elif "X_recon_shrunk" in f and len(patch_sizes) == 1:
+                init_X = torch.from_numpy(f["X_recon_shrunk"][()]).to(device)[..., None]
+            else:
+                init_X = torch.from_numpy(f["X"][()]).to(device)
         if tuple(init_X.shape) != (Nx, Ny, Nz, Nt, len(patch_sizes)):
             raise ValueError(
                 f"{fn_init}: X has shape {tuple(init_X.shape)}, expected "
@@ -403,6 +421,7 @@ def _run_sense_once(
         cycle_spin_seed,
         init_X,
         dc_chunk,
+        unshrink,
     )
 
 
@@ -453,6 +472,7 @@ def _solve_mslr(
     cycle_spin_seed=None,
     init_X=None,
     dc_chunk=None,
+    unshrink=False,
 ) -> ReconResult:
     g = MultiScaleLowRank(patch_sizes, strides, shape, lambda_global, cycle_spin_seed)
     S = g.synthesis  # (Nx,Ny,Nz,Nt,Nscales) -> (Nx,Ny,Nz,Nt)
@@ -557,6 +577,23 @@ def _solve_mslr(
     runtime_s = time.time() - t_start
     X_recon = S.apply(X)
     print(f"Wall-clock: {runtime_s:.1f} s, {runtime_s / max(len(dc_costs) - 1, 1):.2f} s/iter")
+    shrunk, unshrink_meta = {}, {}
+    if unshrink:
+        if any(s != p for s, p in zip(g.strides, g.patch_sizes)):
+            print("  unshrink: overlapping patches are averaged, so their ranks are not exact; "
+                  "the refit is approximate")
+        print("Unshrinking: refitting the kept singular values to the data (recon.unshrink)...")
+        t_u = time.time()
+        X_u, unshrink_meta = unshrink_svs(X, g, dc_grad)
+        unshrink_meta["unshrink_s"] = time.time() - t_u
+        unshrink_meta["dc_cost_shrunk"] = dc_cost(X)
+        unshrink_meta["dc_cost_unshrunk"] = dc_cost(X_u)
+        print(f"  {unshrink_meta['unshrink_iterations']} CG iterations, "
+              f"{unshrink_meta['unshrink_s']:.1f} s; singular values x "
+              f"{[round(r, 3) for r in unshrink_meta['unshrink_sv_ratio']]}; data cost "
+              f"{unshrink_meta['dc_cost_shrunk']:.4g} -> {unshrink_meta['dc_cost_unshrunk']:.4g}")
+        shrunk = dict(X_recon_shrunk=X_recon, X_shrunk=X if Nscales > 1 else None)
+        X, X_recon = X_u, S.apply(X_u)
 
     return ReconResult(
         X=X,
@@ -580,8 +617,11 @@ def _solve_mslr(
             normalize_operator=normalize_operator,
             cycle_spin_seed=cycle_spin_seed,
             dc_chunk=dc_chunk,
+            unshrink=bool(unshrink),
+            **unshrink_meta,
             **(temporal or {}),
         ),
+        **shrunk,
         **common,
     )
 
@@ -854,6 +894,13 @@ def _cli() -> None:
     lr.add_argument("--cycle-spin-seed", type=int, default=0,
                     help="seed of the shifts; give a new one when continuing with --init")
     lr.add_argument(
+        "--unshrink",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="refit the kept singular values without the penalty after the solve (recon.unshrink); "
+        "the shrunk image is saved too, as X_recon_shrunk",
+    )
+    lr.add_argument(
         "--init",
         default=None,
         metavar="RECON.h5",
@@ -931,6 +978,7 @@ def _cli() -> None:
             mom=a.mom,
             conv_tol=a.conv_tol,
             cycle_spin_seed=a.cycle_spin_seed if a.cycle_spin else None,
+            unshrink=a.unshrink,
             fn_init=a.init,
             dc_chunk=a.dc_chunk,
         )

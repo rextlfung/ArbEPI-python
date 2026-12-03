@@ -422,10 +422,12 @@ class MultiScaleLowRank:
         self.last_cost, which with cycle spinning is the cost on this call's
         shifted grid, so it varies from call to call."""
         reg = 0.0
+        self.last_shifts = []  # the grid of this call, for recon.unshrink
         for k in range(self.Nscales):
+            shift = self._draw_shift(k)
+            self.last_shifts.append(shift)
             result, cost = shifted_patchSVST(
-                X[..., k], c * self.lambdas[k], self.patch_sizes[k], self.strides[k],
-                self._draw_shift(k),
+                X[..., k], c * self.lambdas[k], self.patch_sizes[k], self.strides[k], shift,
             )
             X[..., k] = result
             reg += self.lambdas[k] * cost.item()
