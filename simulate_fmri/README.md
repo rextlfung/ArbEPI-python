@@ -131,6 +131,7 @@ Options of `simulate_fmri.session`:
 | `--delays` | 0 (motor: 0.6) | haemodynamic delay of each region on top of the canonical HRF's, s; one value per region |
 | `--amplitude` | 0.03 | BOLD amplitude: the peak change of a region's median voxel, as a fraction of its signal |
 | `--no-activation` | | a resting brain |
+| `--approach-to-steady-state` | | start the run from fully relaxed magnetization (below); default: steady state from the first excitation |
 | `--preprocess` | | run `preprocess.batch_preprocess` afterwards |
 | `--device`, `--seed`, `--fa` | | |
 
@@ -261,7 +262,7 @@ matrix, echo times and TR.
 | | Model | Sized from |
 |---|---|---|
 | **Object** | BrainWeb subject 4's white matter, gray matter and CSF, on a grid `--grid-factor` times finer than the acquisition | T1: Wansapura 1999; T2*: Peters 2006/2007, 59.7 and 54.6 ms (see below) |
-| **Excitation** | spoiled steady state at the per-shot TR and local flip angle; slab profile of 0.9 × the z field of view; water excitation's loss of flip off resonance | `lib/make_excitation_pulse.py`, `lib/make_water_excitation.py` |
+| **Excitation** | spoiled steady state at the per-shot TR and local flip angle; slab profile of 0.9 × the z field of view; water excitation's loss of flip off resonance. With `--approach-to-steady-state`, the run starts from fully relaxed magnetization instead: each tissue's longitudinal magnetization follows the spoiled-GRE recursion Mz(n+1) = M0 + (Mz(n) cos α − M0) e^(−Δt/T1) from Mz(0) = M0 (Mathew et al.'s eq. 1, *Nature Methods* 23:216, 2026, doi:10.1038/s41592-025-02902-0), as exact signal modes per tissue (`transient.py`); its cross terms with BOLD and physiological fluctuations are left out (second order) | `lib/make_excitation_pulse.py`, `lib/make_water_excitation.py` |
 | **B0** | dipole field of the head's susceptibility (tissue −9.05 ppm, air +0.36 ppm) with air cavities for the sinuses, mastoids and ear canals, minus a linear shim | a 3 T head field map: std 45 Hz, −267 to +190 Hz; the model gives 28 Hz, −144 to +272 Hz (0.1–99.9 percentiles over the brain) |
 | **Decay** | exp(−t R2*) per tissue at each ADC sample's own time | same T2* values |
 | **Readout** | ramp-sampled: an exact Fourier sum at `kxo`/`kxe`, shifted by a readout delay; a constant phase on every other echo, drifting along the train | real sessions: delay −0.3 samples, odd/even phase −0.25 to −0.32 rad |
@@ -298,8 +299,9 @@ the uncorrected values would count it twice.
   chemical shift.
 - **Gradient imperfections beyond a delay**: no eddy currents, no trajectory
   errors along ky or kz, no concomitant fields.
-- **Flow and inflow**, and T1 recovery between excitations other than the
-  steady state (no approach to it at the start of a run).
+- **Flow and inflow.** T1 recovery is the spoiled steady state, or with
+  `--approach-to-steady-state` the approach to it from rest; imperfect spoiling
+  is not modeled.
 - **B1**: the transmit field is uniform; receive sensitivities have unit
   root-sum-of-squares, so there is no image shading.
 - **Perturbations beyond first order.** BOLD and physiological fluctuations are

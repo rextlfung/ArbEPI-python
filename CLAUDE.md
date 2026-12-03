@@ -2051,8 +2051,13 @@ sigpy 0.1.27 runs on numpy 2.4 / Python 3.13, and all of
 `tests/test_preprocess_*` pass there.
 
 **Not modeled**: motion; fat and chemical shift; eddy currents and trajectory
-errors along ky/kz; flow; the approach to steady state; B1 (uniform transmit,
-unit-RSS receive, so no shading).
+errors along ky/kz; flow; B1 (uniform transmit, unit-RSS receive, so no
+shading). The approach to steady state is optional (`SessionConfig.
+approach_to_steady_state`, `--approach-to-steady-state`, 2026-12-03, the first step of
+looking at SASS for this sequence, user decision): `transient.py` turns each tissue's
+spoiled-GRE recursion from rest into 'amp' modes (exact: the signal is linear in the
+magnetization; the flip-angle dependence factored by an SVD into a few terms per tissue,
+1e-3 relative error). Off by default so earlier studies stay reproducible.
 
 See `README.md` for the getting-started walkthrough and the full
 `Getting started` / `GE export` usage examples.
