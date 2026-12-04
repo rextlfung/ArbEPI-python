@@ -1189,6 +1189,15 @@ two first, drop it if storage becomes a problem), `--init` continues from it, an
 over-fitting risk, per the paper). Measured first in `20261123_mslr_validation` (study
 script `debias_b0.py`, fixed grid, 0.02 lambda rank cut): injected 3% activation, R 10,
 lambda 2 x floor, amplitude 0.87 / 0.66 -> 0.99 / 0.83 (123 / 19 voxels), t -8% / +9%.
+Out of memory in unshrink (2026-12-04, user request after it cost a 20261117vis x-slab its
+100 GPU iterations): the error used to reach `run_sense`'s fallback, which restarts the
+*whole solve* on the next solver/device (the CPU redo ran at 2040 s/iteration vs 145 on the
+GPU). Now `_solve_mslr` frees the solver's cached forward product before unshrink, catches
+an out-of-memory error inside it and returns the shrunk solution (`unshrunk` False,
+`unshrink_error`); the `.h5` stores the last prox's grid as `prox_shifts`, and
+`--init FILE --niter 0` (the CLI's `--niter 0` used to mean the default) unshrinks FILE on
+that grid, equal to unshrinking at the end of the solve
+(`test_init_with_zero_iterations_unshrinks_a_saved_solve_on_its_grid`).
 
 **Cycle spinning** (`MultiScaleLowRank(cycle_spin_seed=...)`, 2026-10-16, user request;
 on by default with non-overlapping patches since 2026-12-01, user decision,

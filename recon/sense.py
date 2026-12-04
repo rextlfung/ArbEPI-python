@@ -213,7 +213,11 @@ def run_sense(**kwargs) -> ReconResult:
     solution and refit its singular values to the data without the penalty
     (recon.unshrink; Mazumder, Hastie & Tibshirani, JMLR 2010, eq. 25), which undoes
     the soft threshold's shrinkage. X / X_recon are then the unshrunk solution, and
-    X_recon_shrunk (and X_shrunk with several scales) the solver's own.
+    X_recon_shrunk (and X_shrunk with several scales) the solver's own. If unshrink runs
+    out of memory, the solver's solution is returned as X / X_recon instead (meta
+    unshrink_error, unshrunk False) and no other device or solver is tried: the solve is
+    not repeated. meta prox_shifts (also saved as the .h5's prox_shifts) is the patch grid
+    of the last prox, so fn_init with niters=0 unshrinks a saved solution on that grid.
 
     fn_init (mslr): a recon .h5 of the same frames and scales to start from instead
     of A^H y, i.e. to run more iterations of an earlier result: its shrunk solution
@@ -425,9 +429,11 @@ def _run_mslr(A, ksp, shape, sigma1A, patch_sizes, strides, lambda_global, mom, 
               conv_tol, normalize_operator, common, hp, hp_weight, temporal, cycle_spin_seed,
               fn_init, dc_chunk, unshrink, device) -> ReconResult:
     Nx, Ny, Nz, Nt = shape
-    init_X = None
+    init_X, init_shifts = None, None
     if fn_init is not None:
         with h5py.File(fn_init, "r") as f:
+            if "prox_shifts" in f:  # the grid of the run's last prox, for an unshrink-only rerun
+                init_shifts = [tuple(int(v) for v in s) for s in f["prox_shifts"][()]]
             if "X_shrunk" in f:
                 init_X = torch.from_numpy(f["X_shrunk"][()]).to(device)
             elif "X_recon_shrunk" in f and len(patch_sizes) == 1:
@@ -459,6 +465,7 @@ def _run_mslr(A, ksp, shape, sigma1A, patch_sizes, strides, lambda_global, mom, 
         init_X,
         dc_chunk,
         unshrink,
+        init_shifts,
     )
 
 
@@ -510,6 +517,7 @@ def _solve_mslr(
     init_X=None,
     dc_chunk=None,
     unshrink=False,
+    init_shifts=None,
 ) -> ReconResult:
     blocks, op_scale = A.A, 1.0  # the unscaled per-frame operators, for the chunked path
     if normalize_operator:
@@ -620,8 +628,14 @@ def _solve_mslr(
         progress=True,
     )
     runtime_s = time.time() - t_start
+    forward.clear()  # the solver's cached A x / gradient: an image series unshrink does not use
+    if X.is_cuda:
+        torch.cuda.empty_cache()
     X_recon = S.apply(X)
     print(f"Wall-clock: {runtime_s:.1f} s, {runtime_s / max(len(dc_costs) - 1, 1):.2f} s/iter")
+    if niters == 0 and init_shifts is not None:
+        g.last_shifts = init_shifts  # no prox ran: unshrink on the grid the init run ended on
+    prox_shifts = [list(s) for s in getattr(g, "last_shifts", [(0, 0, 0)] * Nscales)]
     shrunk, unshrink_meta = {}, {}
     if unshrink:
         if any(s != p for s, p in zip(g.strides, g.patch_sizes)):
@@ -629,16 +643,31 @@ def _solve_mslr(
                   "the refit is approximate")
         print("Unshrinking: refitting the kept singular values to the data (recon.unshrink)...")
         t_u = time.time()
-        X_u, unshrink_meta = unshrink_svs(X, g, dc_grad)
-        unshrink_meta["unshrink_s"] = time.time() - t_u
-        unshrink_meta["dc_cost_shrunk"] = dc_cost(X)
-        unshrink_meta["dc_cost_unshrunk"] = dc_cost(X_u)
-        print(f"  {unshrink_meta['unshrink_iterations']} CG iterations, "
-              f"{unshrink_meta['unshrink_s']:.1f} s; singular values x "
-              f"{[round(r, 3) for r in unshrink_meta['unshrink_sv_ratio']]}; data cost "
-              f"{unshrink_meta['dc_cost_shrunk']:.4g} -> {unshrink_meta['dc_cost_unshrunk']:.4g}")
-        shrunk = dict(X_recon_shrunk=X_recon, X_shrunk=X if Nscales > 1 else None)
-        X, X_recon = X_u, S.apply(X_u)
+        try:
+            X_u, unshrink_meta = unshrink_svs(X, g, dc_grad)
+        except Exception as e:
+            # Keep the finished solve: an error raised from here would send run_sense's
+            # out-of-memory fallback back to the start of the solve on the next device.
+            if not _out_of_memory(e):
+                raise
+            X_u = None
+            if X.is_cuda:
+                torch.cuda.empty_cache()
+            unshrink_meta = dict(unshrink_error=f"out of memory: {str(e).splitlines()[0][:200]}")
+            print("  WARNING: unshrink ran out of memory; keeping the solver's (shrunk) solution. "
+                  "Unshrink it later with --init <this recon's .h5> --niter 0 (the same grid).")
+        if X_u is not None:
+            unshrink_meta["unshrink_s"] = time.time() - t_u
+            unshrink_meta["dc_cost_shrunk"] = dc_cost(X)
+            unshrink_meta["dc_cost_unshrunk"] = dc_cost(X_u)
+            forward.clear()
+            print(f"  {unshrink_meta['unshrink_iterations']} CG iterations, "
+                  f"{unshrink_meta['unshrink_s']:.1f} s; singular values x "
+                  f"{[round(r, 3) for r in unshrink_meta['unshrink_sv_ratio']]}; data cost "
+                  f"{unshrink_meta['dc_cost_shrunk']:.4g} -> "
+                  f"{unshrink_meta['dc_cost_unshrunk']:.4g}")
+            shrunk = dict(X_recon_shrunk=X_recon, X_shrunk=X if Nscales > 1 else None)
+            X, X_recon = X_u, S.apply(X_u)
 
     return ReconResult(
         X=X,
@@ -666,6 +695,8 @@ def _solve_mslr(
             cycle_spin_seed=cycle_spin_seed,
             dc_chunk=dc_chunk,
             unshrink=bool(unshrink),
+            unshrunk=bool(shrunk),
+            prox_shifts=prox_shifts,
             **unshrink_meta,
             **(temporal or {}),
         ),
@@ -910,7 +941,8 @@ def _cli() -> None:
         "--niter",
         type=int,
         default=None,
-        help="iterations (default: none 150, mslr 200, wavelet-tv 100)",
+        help="iterations (default: none 150, mslr 200, wavelet-tv 100); mslr: 0 with --init "
+             "only unshrinks the --init file's solution",
     )
     p.add_argument("--frames", default=None,
                    help="frame indices, e.g. 0,1,2 or 0-9 (default: all but the warm-up frames)")
@@ -1008,7 +1040,8 @@ def _cli() -> None:
         device=a.device,
         L_b0=a.L_b0,
         nbins_b0=a.nbins_b0,
-        niters=a.niter or {"none": 150, "mslr": 200, "wavelet-tv": 100}[a.reg],
+        niters=(a.niter if a.niter is not None  # --niter 0: no iterations (unshrink an --init)
+                else {"none": 150, "mslr": 200, "wavelet-tv": 100}[a.reg]),
         frames=frames,
         include_warmup=a.include_warmup,
         sigma1A=a.sigma1A,
