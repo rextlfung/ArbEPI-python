@@ -14,6 +14,10 @@ one sits at the given level (default 1, i.e. the page title). `{include}`
 would resolve the files' relative links against docs/ instead of the file's
 own directory, which is why this is a hook (conf.py's `source-read`).
 
+Badge lines (a line that is only `[![...](...)](...)` links, such as the
+README's Read the Docs badge) are dropped: on the site they would point at the
+site itself.
+
 Links in the pulled text are rewritten: to another pulled file or section ->
 its page, to a demo notebook or a page in docs/ -> that page, to any other path
 in the repo -> GitHub, to a sibling checkout (`../ArbEPI`) -> plain text.
@@ -32,6 +36,7 @@ _HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*$")
 _FENCE = re.compile(r"^\s*(```|~~~)")
 _PICTURE = re.compile(r"<picture>.*?</picture>", re.S)
 _ALT = re.compile(r'<img alt="([^"]*)"')
+_BADGE = re.compile(r"^\s*(\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)\s*)+$")
 _LINK = re.compile(r"\[([^\]]*)\]\(([^)\s]+)\)")
 
 
@@ -68,7 +73,7 @@ def extract(text: str, heading: str | None, level: int = 1) -> list[str]:
             raise ValueError(f"no heading starting {heading!r}") from None
         end = next((i for i, l2, _ in heads if i > start and l2 <= lv), len(lines))
         lines, shift = lines[start:end], level - lv
-    out = list(lines)
+    out = [line for line in lines if not _BADGE.match(line)]
     for i, lv, _ in _headings(out):
         out[i] = "#" * min(6, max(1, lv + shift)) + out[i][lv:]
     return out
