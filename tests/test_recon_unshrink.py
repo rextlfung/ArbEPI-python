@@ -98,3 +98,52 @@ def test_prox_records_its_grid():
     X = complex_randn(8, 8, 8, 3, seed=0).to(DEVICE)[..., None]
     g.prox(X, 0.1)
     assert len(g.last_shifts) == 1 and all(0 <= s < 4 for s in g.last_shifts[0])
+
+
+def test_unshrink_out_of_memory_keeps_the_solve_and_does_not_rerun_it(tmp_path, monkeypatch):
+    """An out-of-memory error inside unshrink returns the finished (shrunk) solve instead of
+    reaching run_sense's fallback, which would restart the whole solve on another device
+    (20261117vis, 2026-12-04: 100 GPU iterations lost, the CPU redo at 2040 s/iteration)."""
+    import recon.sense as sense
+
+    fn_ksp, fn_smaps, _ = _write_low_rank_dataset(tmp_path)
+    kw = dict(fn_ksp=fn_ksp, fn_smaps=fn_smaps, patch_sizes=[(4, 4, 4)], strides=[(4, 4, 4)],
+              sigma1A=1.0, conv_tol=0.0, niters=10, lambda_global=0.3, cycle_spin_seed=None)
+    plain = run_sense(**kw, device=DEVICE, mom="pogm", unshrink=False)
+
+    def oom(*a, **k):
+        raise torch.OutOfMemoryError("CUDA out of memory. Tried to allocate 4.61 GiB")
+
+    solves = []
+    real = sense._run_sense_once
+    monkeypatch.setattr(sense, "unshrink_svs", oom)
+    monkeypatch.setattr(sense, "_run_sense_once",
+                        lambda **k: solves.append(k["device"]) or real(**k))
+    # device=None, mom=None: the whole fallback chain (POGM, FPGM, PGM on each device) is armed
+    res = sense.run_sense(**kw, device=DEVICE if DEVICE == "cpu" else None, unshrink=True)
+    assert len(solves) == 1  # solved once, on the first device
+    assert torch.equal(res.X_recon, plain.X_recon) and res.X_recon_shrunk is None
+    assert res.meta["unshrunk"] is False and "out of memory" in res.meta["unshrink_error"]
+
+
+def test_init_with_zero_iterations_unshrinks_a_saved_solve_on_its_grid(tmp_path):
+    """--init FILE --niter 0 refits FILE's singular values on the grid of its last prox
+    (saved as prox_shifts): the same result as unshrinking at the end of the solve."""
+    from recon.utils import save_result
+
+    fn_ksp, fn_smaps, _ = _write_low_rank_dataset(tmp_path)
+    kw = dict(fn_ksp=fn_ksp, fn_smaps=fn_smaps, patch_sizes=[(4, 4, 4)], strides=[(4, 4, 4)],
+              sigma1A=1.0, device=DEVICE, mom="pgm", conv_tol=0.0, lambda_global=0.3,
+              cycle_spin_seed=3)
+    direct = run_sense(niters=10, unshrink=True, **kw)
+    shrunk = run_sense(niters=10, unshrink=False, **kw)
+    base = str(tmp_path / "shrunk")
+    save_result(base, shrunk, fov=(0.2, 0.2, 0.2))
+    with h5py.File(base + ".h5") as f:
+        assert [list(v) for v in f["prox_shifts"][()]] == shrunk.meta["prox_shifts"]
+    assert shrunk.meta["prox_shifts"] != [[0, 0, 0]]  # cycle spun: the grid matters
+    later = run_sense(niters=0, unshrink=True, fn_init=base + ".h5", **kw)
+    assert later.meta["prox_shifts"] == direct.meta["prox_shifts"]
+    assert torch.allclose(later.X_recon_shrunk, direct.X_recon_shrunk)
+    rel = float((later.X_recon - direct.X_recon).norm() / direct.X_recon.norm())
+    assert rel < 1e-4

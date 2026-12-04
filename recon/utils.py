@@ -230,6 +230,8 @@ def save_result(
         f.create_dataset("reg_costs", data=np.asarray(result.reg_costs))
         f.create_dataset("restarts", data=np.asarray(result.restarts, dtype=bool))
         f.create_dataset("rel_changes", data=np.asarray(result.rel_changes))
+        if result.meta.get("prox_shifts") is not None:  # mslr: last prox's grid, for --init
+            f.create_dataset("prox_shifts", data=np.asarray(result.meta["prox_shifts"], dtype=int))
         for k, v in result.trace.items():  # PDHG / CG diagnostics, see ReconResult.trace
             f.create_dataset(f"trace/{k}", data=np.asarray(v))
         f.attrs["R"] = result.R

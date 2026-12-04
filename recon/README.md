@@ -524,6 +524,15 @@ regularization algorithms for learning large incomplete matrices", *JMLR* 11
   non-overlapping, cycle-spun grid has none of this.
 - `--no-unshrink` turns it off. The `.json` records the iterations, the ratio of
   refit to shrunk singular values per scale, and the data cost before and after.
+- **If unshrink runs out of memory**, the solver's (shrunk) solution is saved as
+  `X_recon` with a warning, `unshrunk: false` and `unshrink_error` in the `.json`.
+  The solve is not repeated: before, the error reached `run_sense`'s
+  out-of-memory fallback, which restarted the whole solve on the next solver or
+  device (on 20261117vis, 100 finished GPU iterations were redone on the CPU at
+  14x the time). The solver's cached forward product is freed before unshrink
+  starts. To unshrink later, in a fresh process (or on another device), run the
+  same command with `--init <that recon's .h5> --niter 0`: the `.h5` stores the
+  last prox's grid (`prox_shifts`), so the refit uses the same patches.
 
 Measured before it was added (study `20261123_mslr_validation`: a real human run,
 3% activation injected through the forward model, B0, POGM, λ = 2 × the noise
