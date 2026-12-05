@@ -56,7 +56,7 @@ def analyze_recon(path: str, params: ExperimentParams, scales: tuple = ("sum",),
     tag = tag or os.path.splitext(os.path.basename(path))[0] + (
         "_shrunk" if image == "X_recon_shrunk" else "")
     out: dict[str, Maps] = {}
-    summary = {"file": path, "tr": params.tr, "n_frames": nt, "n_discard": params.n_discard,
+    summary = {"file": path, "image": image, "tr": params.tr, "n_frames": nt, "n_discard": params.n_discard,
                "design": names, "contrast": c.tolist(), "ar1": ar1,
                "n_mask_voxels": int(brain.sum()),
                "voxel_size_mm": list(rec.voxel_size_mm), "scales": {}}

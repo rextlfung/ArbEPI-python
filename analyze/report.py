@@ -35,7 +35,7 @@ from matplotlib.colors import ListedColormap, Normalize
 
 from analyze import glm
 from analyze.design import ExperimentParams, build_design_matrix, drift_basis
-from analyze.io import read_recon
+from analyze.io import IMAGES, read_recon, split_image
 from simulate_fmri.analysis import alias, fit_mixed_binomial, levels
 
 Q_FDR = 0.05
@@ -81,10 +81,29 @@ def find_recon(root, run, tag):
     return c[0]
 
 
+def summary_image(summ, tag=None):
+    """The image an analysis was fit to: the summary's 'image' (recorded since 2026-12-04), else X_recon_shrunk
+    for a tag ending in _shrunk (analyze_recon's default tag for it), else X_recon."""
+    image = summ.get('image')
+    if image in IMAGES:
+        return image
+    return 'X_recon_shrunk' if tag and tag.endswith('_shrunk') else 'X_recon'
+
+
+def with_image(h5, image):
+    """'<file>.h5' for X_recon, '<file>.h5::<image>' otherwise (analyze.io.split_image's form)."""
+    return h5 if image == 'X_recon' else f'{h5}::{image}'
+
+
 def recon_path(root, run, tag, summ):
-    """The reconstruction an analysis folder was made from: the path its summary recorded, else a search by tag."""
+    """The reconstruction an analysis folder was made from, with the image the summary was fit to
+    ('<file>.h5::X_recon_shrunk' for an mslr image before unshrinking): the path the summary recorded, else a
+    search by tag (a _shrunk tag is looked up without the suffix: both images are in the same file)."""
+    image = summary_image(summ, tag)
     f = summ.get('file')
-    return f if f and os.path.exists(f) else find_recon(root, run, tag)
+    if not (f and os.path.exists(f)):
+        f = find_recon(root, run, tag.removesuffix('_shrunk') if image == 'X_recon_shrunk' else tag)
+    return with_image(f, image)
 
 
 def parse(folder):
@@ -105,12 +124,13 @@ class Loaded:
     """One reconstruction, read once: the series of the sum (and scales), its mean, the design."""
 
     def __init__(self, h5, tr, onsets_fn, paradigm, n_discard=0):
-        self.rec = read_recon(h5, scales=('all',), n_discard=n_discard)
+        self.rec = read_recon(h5, scales=('all',), n_discard=n_discard)  # h5 may carry '::<image>'
         if self.rec.n_scales < 2:  # a single-scale recon: scale0 would just repeat the sum
             self.rec.series = {'sum': self.rec.series['sum']}
-        with h5py.File(h5) as f:
+        fn, _ = split_image(h5)
+        with h5py.File(fn) as f:
             self.pieces = json.loads(f.attrs['pieces']) if 'pieces' in f.attrs else []
-        meta = json.load(open(h5[:-3] + '.json'))
+        meta = json.load(open(fn[:-3] + '.json'))
         # first_frame: where a piece of a longer run starts (absent: a whole run)
         self.first_frame = meta.get('first_frame', 0) + n_discard  # of the frames kept
         self.tr = tr
@@ -428,9 +448,10 @@ def make_report(analysis_dir, loaded=None, out_root=None, paradigm=None, force=F
     the report path.
 
     A folder named like the 20261006tap analyses (<run>_<tag>) needs only analysis_dir. Otherwise pass h5 (the
-    reconstruction), gre_h5 (a preprocessed file holding degre/img_echoes), base (the file prefix of the
+    reconstruction; '<file>.h5::X_recon_shrunk' for an mslr image before unshrinking), gre_h5 (a preprocessed
+    file holding degre/img_echoes), base (the file prefix of the
     analysis folder's NIfTIs and summary), paradigm (the dict of <root>/paradigm.json) and optionally title and note
-    (a paragraph under the title); h5 defaults to the reconstruction the summary names."""
+    (a paragraph under the title); h5 defaults to the reconstruction and image the summary names."""
     from scipy import stats as st
     root = os.path.dirname(os.path.dirname(os.path.normpath(analysis_dir)))
     base_parsed = base is None
@@ -452,7 +473,8 @@ def make_report(analysis_dir, loaded=None, out_root=None, paradigm=None, force=F
     psc_map = np.asarray(nib.load(f'{analysis_dir}/{base}_sum_psc.nii.gz').dataobj, dtype=np.float32)
     brain = np.asarray(nib.load(f'{analysis_dir}/{base}_mask.nii.gz').dataobj) > 0
 
-    h5 = h5 or (summ['file'] if not base_parsed else recon_path(root, run, tag, summ))
+    h5 = h5 or (with_image(summ['file'], summary_image(summ)) if not base_parsed
+                else recon_path(root, run, tag, summ))
     L = loaded or Loaded(h5, tr, partial(block_onsets, paradigm), paradigm)
     vox = np.asarray(summ['voxel_size_mm'], dtype=float)
     shape = z.shape
