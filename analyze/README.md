@@ -54,8 +54,8 @@ uv run python -m analyze --recon <datdir>/recon/sense_mslr_b0/<seq>_recon.h5 \
 
 Outputs in `--out`, per analyzed series `<label>` (`sum`, `scale0`, ...):
 `<name>_<label>_{t,z,psc}.nii.gz` (+ `.json`), `<name>_mask.nii.gz` and
-`<name>_summary.json` (design columns, dof, the AR(1) coefficient, the
-FDR-surviving |t| threshold, voxel counts).
+`<name>_summary.json` (the file and image analyzed, design columns, dof, the AR(1)
+coefficient, the FDR-surviving |t| threshold, voxel counts).
 
 ## Input
 
@@ -99,7 +99,11 @@ make_report(maps_dir, base="<name>", gre_h5="<seq>_preprocessed.h5", title="..."
 (`degre/img_echoes`). For a session whose analysis folders are named
 `analysis/<res>mm_<arm>_<tag>/`, with the paradigm in `<root>/paradigm.json`,
 `python -m analyze.report --root DIR [--only SUBSTRING] [--force]` does all of them
-and writes an index, `analysis/stats.md`.
+and writes an index, `analysis/stats.md`. The time-series, split-half and test-retest
+sections read the image the maps were fit to, the summary's `file` and `image`
+(`X_recon_shrunk` for maps of an mslr image before unshrinking; summaries written
+before `image` was recorded are taken as `X_recon_shrunk` when their folder's tag
+ends in `_shrunk`). Pass `h5="<file>.h5::X_recon_shrunk"` to `make_report` likewise.
 
 Contents: activation maps (FDR survivors over the T1-weighted GRE, at the five
 strongest distinct peaks and the three most counter-active ones); time and frequency

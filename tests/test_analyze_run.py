@@ -161,6 +161,7 @@ def test_tr_defaults_to_the_recons_volume_tr(recon_file, tmp_path):
                   "--out", str(tmp_path / "maps")])
     summary = json.load(open(next((tmp_path / "maps").glob("*_summary.json"))))
     assert summary["tr"] == TR
+    assert summary["image"] == "X_recon"
 
 
 def test_read_recon_reads_the_shrunk_image(tmp_path):

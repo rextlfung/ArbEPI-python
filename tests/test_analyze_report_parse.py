@@ -7,7 +7,7 @@ pytest.importorskip("nibabel")
 
 import numpy as np  # noqa: E402
 
-from analyze.report import find_recon, parse, top_peaks, write_index  # noqa: E402
+from analyze.report import find_recon, parse, recon_path, top_peaks, write_index  # noqa: E402
 
 
 @pytest.mark.parametrize("name, run, tag", [
@@ -36,6 +36,22 @@ def test_find_recon_new_layout_then_old(tmp_path):
     assert find_recon(root, "2.4mm_radial", "wtv0.005") == str(new)
     with pytest.raises(FileNotFoundError):
         find_recon(root, "2.4mm_pd", "wtv0.005")
+
+
+def test_recon_path_keeps_the_analyzed_image(tmp_path):
+    """A summary of the image before unshrinking points the report at that image, not at X_recon of the same
+    file: by its recorded 'image', or (summaries from before it was recorded) by the _shrunk tag."""
+    root = str(tmp_path)
+    fn = tmp_path / "recon" / "1.0mm_laminar_llr_p10" / "1.0mm_laminar_recon_final.h5"
+    fn.parent.mkdir(parents=True)
+    fn.touch()
+    run = "1.0mm_laminar"
+    assert recon_path(root, run, "llr_p10", {"file": str(fn), "image": "X_recon"}) == str(fn)
+    assert recon_path(root, run, "llr_p10_shrunk",
+                      {"file": str(fn), "image": "X_recon_shrunk"}) == f"{fn}::X_recon_shrunk"
+    assert recon_path(root, run, "llr_p10_shrunk", {"file": str(fn)}) == f"{fn}::X_recon_shrunk"
+    # the summary's file moved: found by the tag without _shrunk
+    assert recon_path(root, run, "llr_p10_shrunk", {"file": "/moved.h5"}) == f"{fn}::X_recon_shrunk"
 
 
 def test_write_index_reads_reports_beside_the_maps(tmp_path):
