@@ -1286,8 +1286,11 @@ at three. Every slab is solved in its own process: in one process the second sla
 memory twice (20261117vis, Dec 4 and 5) with 22 GB cached but unused by PyTorch (checked on the
 CPU: no tensor outlives a solve but the scatter buffer, so it was the allocator's cache, which
 `main()` now empties). Not allowed: `full` patches, `wavelet-tv` (coarse wavelets span tens of
-voxels and wrap), `--b0map`, `--init`. Not yet done: the same comparison on real data (planned on
-20261117vis, ~40 frames, whole volume vs 2 slabs).
+voxels and wrap), `--b0map`, `--init`. **On real data** (2026-12-07; 20261117vis frames 10-49, B0,
+10^3 patches, PGM 60, 2 slabs vs whole volume, in-object): margin 20 differs 3.2e-5 overall, 5.9e-5
+at the cut (x = 108), per voxel at most 1.8e-3; a ~3e-5 floor far from the cut is the same with
+either margin (cause not isolated). With margin 0 on the left slab (the right one has 8 from the
+patch alignment): 1.9% at x = 107, up to 14% in single voxels. So the default margin stays.
 
 `SENSE_B0`/`SENSE_B0_R2star` add B0 off-resonance (and R2* decay) modeling on
 top of `SENSE` -- see the "B0 off-resonance correction" subsection below for

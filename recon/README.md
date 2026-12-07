@@ -218,6 +218,13 @@ cycle spinning, PGM 60 iterations):
 |---|---|---|---|---|
 | worst x | 5–11 % (at the cut) | 0.2–1.4 % | 0.01–0.08 % | 1e-6 |
 
+On real data (20261117vis, 40 frames, B0, 10³ patches, cycle spinning, PGM 60 iterations, two
+slabs cut at x = 108), with the default margin of 20 voxels the difference from the whole-volume
+solve in the object is 3.2e-5 overall and 5.9e-5 at the cut, against about 3e-5 far from it. Per
+voxel it is below 2.5e-4 for 99.9 % of the object and at most 1.8e-3. With no margin on the left
+slab (the right one kept 8 voxels, from the patch alignment) it reaches 1.9 % at x = 107, and
+14 % in single voxels.
+
 Not allowed: a `full` patch (it couples every x), `wavelet-tv` (its coarse wavelets span tens of
 voxels and wrap), `--b0map` and `--init` (not cut into slabs). Memory per slab scales with its
 width (kept + 2 × margin); on 20261117vis (216 × 216 × 48, 320 frames, 10³ patches, B0) a
