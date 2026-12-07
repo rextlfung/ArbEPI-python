@@ -99,7 +99,8 @@ make_report(maps_dir, base="<name>", gre_h5="<seq>_preprocessed.h5", title="..."
 (`degre/img_echoes`). For a session whose analysis folders are named
 `analysis/<res>mm_<arm>_<tag>/`, with the paradigm in `<root>/paradigm.json`,
 `python -m analyze.report --root DIR [--only SUBSTRING] [--force]` does all of them
-and writes an index, `analysis/stats.md`. The time-series, split-half and test-retest
+and writes an index of the reports, `analysis/stats.md` (other folders under
+`analysis/` are left out of it). The time-series, split-half and test-retest
 sections read the image the maps were fit to, the summary's `file` and `image`
 (`X_recon_shrunk` for maps of an mslr image before unshrinking; summaries written
 before `image` was recorded are taken as `X_recon_shrunk` when their folder's tag

@@ -740,10 +740,13 @@ def make_report(analysis_dir, loaded=None, out_root=None, paradigm=None, force=F
 
 
 def write_index(analysis_root):
-    """analysis/stats.md: one row per report (analysis/<name>/metrics.json) with the headline numbers."""
+    """analysis/stats.md: one row per report (analysis/<name>/metrics.json) with the headline numbers.
+    A metrics.json of something else (another study kept under analysis/) is left out."""
     rows = []
     for d in sorted(glob.glob(f'{analysis_root}/*/metrics.json')):
         m = json.load(open(d))
+        if not isinstance(m, dict) or 'split_half_odd_even' not in m:
+            continue
         sh, trt = m['split_half_odd_even'], m['test_retest']
         rows.append([f'[{m["name"]}]({m["name"]}/report.md)', m['n_active'], m['n_counter_active'],
                      f'{m["z_fdr"]:.2f}', f'{sh["z_pearson"]:.2f}', f'{sh["dice"]:.2f}',
