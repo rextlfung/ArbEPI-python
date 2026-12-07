@@ -25,6 +25,7 @@ how to bring your own k-space, use the Python API and plug in your own regulariz
 | `regularizers.py` | `MultiScaleLowRank`, `WaveletTV`, `SpatioTemporalWaveletTV` and `TemporalHighPass` (plus the pieces they're built from) |
 | `solvers.py` | `pogm_restart` (POGM/FPGM/PGM), `pdhg` (primal-dual), `cg` |
 | `sense.py` | `run_sense()` and the `python -m recon.sense` command line |
+| `xslabs.py` | `--x-slabs`: solve overlapping slabs along x in separate processes and join them |
 | `rss.py` | `run_rss()` and the `python -m recon.rss` command line |
 | `utils.py` | File I/O, spectral-norm estimation and the tSNR report |
 | `studies.py` | One-off studies behind the defaults (segment-count sweep, benchmark, comparison with the Julia code); nothing else uses them |
@@ -155,6 +156,8 @@ run with the preprocessed map unless you move that first (or use `--tag`).
 | `--mom`, `--conv-tol` | pogm, then fpgm, then pgm; 1e-5 | solver and early stopping (0 = off); see [Running out of memory](#running-out-of-memory) |
 | `--no-cycle-spin`, `--cycle-spin-seed` | on, 0 | [cycle spinning](#multi-scale-low-rank-multiscalelowrank) |
 | `--init`, `--dc-chunk` | | continue a run; save GPU memory |
+| `--noise-floor F ...` | measured | one noise floor per scale (λ = 2 × floor) instead of the Monte Carlo estimate |
+| **`none`, `mslr`**: `--x-slabs N`, `--x-margin M`, `--keep-x-slabs` | off; two patch widths (`none`: 0); off | [solve in x-slabs](#x-slabs-when-the-series-does-not-fit) |
 | **`--reg wavelet-tv`**: `--lamb-l1`, `--lamb-tv` | 0.005, 0.005 | weights |
 | `--wave`, `--levels` | `db4`, 3 | wavelet |
 | `--lamb-ttv`, `--joint`, `--trace-every` | 0, off, 5 | temporal TV; solve all frames together; cost trace |
@@ -185,7 +188,53 @@ norm is reused, so a retry does not repeat the power iteration. Giving `--device
 In units of one complex image series, `8 · Nx · Ny · Nz · Nframes` bytes: `--reg none` a few;
 `mslr` about 10 per scale with `--mom pgm` (more with `fpgm`, and `pogm`), plus three k-space-sized arrays of
 Ncoils/R each (none of them with `--dc-chunk`); joint `wavelet-tv` about 35. Per-frame `wavelet-tv`
-needs little. If it does not fit: fewer `--frames` at a time, `--dc-chunk`, `--mom pgm`.
+needs little. If it does not fit: fewer `--frames` at a time, `--dc-chunk`, `--mom pgm`, or
+`--x-slabs` (below), which divides all of it by about the number of slabs.
+
+### X-slabs, when the series does not fit
+
+`--x-slabs N` (`--reg none` or `mslr`) splits the volume into N slabs along x, solves each in
+its own process and joins them into the usual `<seq>_recon.h5` (`recon/xslabs.py`).
+
+**Why x.** The readout kx is fully sampled in every 3D-EPI frame; only (ky, kz) are
+undersampled, with the same pattern at every kx. After an inverse FFT along kx every factor of
+the encoding operator acts on one x position at a time (coil maps and B0/R2* per voxel, FFT and
+mask over y and z), so the data term is a sum over x and a slab is exactly that part of the full
+problem: `A^H y` of a slab equals the full volume's on that range to 1e-7 (1e-3 with B0, where
+each slab fits its own time segmentation), and an unregularized (CG) solve in slabs equals the
+whole-volume solve to 3e-7. y and z are undersampled, so they cannot be split. This is the
+separation Lustig, Donoho & Pauly used for 3D Cartesian compressed sensing ("Sparse MRI",
+*MRM* 2007, [doi:10.1002/mrm.21391](https://doi.org/10.1002/mrm.21391)), there with a per-plane
+penalty, so exactly; 3D patches need the margins below.
+
+**What is not exact: patches that cross a cut.** A low-rank patch spans several x positions, so
+each slab is solved with `--x-margin` extra voxels on each side, dropped at the join. Every slab
+gets the full volume's spectral norm and noise floors (one λ and step size, measured once), and
+starts on a multiple of the patch width, so its patch grid is the full volume's, shift for shift.
+Difference from the whole-volume solve at the worst x position (synthetic data, 4³ patches,
+cycle spinning, PGM 60 iterations):
+
+| margin | 0 | 1 patch | 2 patches (default) | 3 patches |
+|---|---|---|---|---|
+| worst x | 5–11 % (at the cut) | 0.2–1.4 % | 0.01–0.08 % | 1e-6 |
+
+Not allowed: a `full` patch (it couples every x), `wavelet-tv` (its coarse wavelets span tens of
+voxels and wrap), `--b0map` and `--init` (not cut into slabs). Memory per slab scales with its
+width (kept + 2 × margin); on 20261117vis (216 × 216 × 48, 320 frames, 10³ patches, B0) a
+128-wide slab needed about 42 GB of an A6000 with `--mom pgm --dc-chunk 8`.
+
+Each slab runs in a fresh process: solved one after the other in one process, the second slab
+ran out of GPU memory twice, with 22 GB held by PyTorch's cache from the first.
+(`main()` now empties that cache when it returns.) The work directory, `<output>_xslabs/`, holds
+the slab inputs and solutions; a rerun skips what is done with the same settings, and it is
+removed after the join unless `--keep-x-slabs`. The joined `.h5` keeps each slab's cost traces
+(`trace/xs<i>_*`); its `dc_costs` are summed over the slabs, and it has no `prox_shifts`, so it
+cannot be unshrunk later with `--init`.
+
+```bash
+python -m recon.sense $DAT $SEQ --reg mslr --B0 --patch 10 10 10 --x-slabs 2 \
+    --mom pgm --dc-chunk 8 --conv-tol 0 --niter 100
+```
 
 ## Outputs
 

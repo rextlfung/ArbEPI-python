@@ -23,6 +23,10 @@ means the same for every reg.
 Reads <datdir>/recon/<seqname>_preprocessed.h5 (preprocess/'s output: k-space,
 sensitivity, B0 and R2* maps) and writes <datdir>/recon/sense_<reg>[_b0|_b0r2star]/
 <seqname>_recon.{h5,nii.gz,json}.
+
+--x-slabs N solves N overlapping slabs along x (the readout, fully sampled, so the
+data term separates exactly) in separate processes and joins them (recon/xslabs.py):
+for a series whose solver state does not fit the GPU.
 """
 
 import argparse
@@ -37,7 +41,7 @@ import numpy as np
 import torch
 from tqdm import tqdm
 
-from recon.operators import build_sense, build_sense_b0, build_sense_b0_r2star
+from recon.operators import build_sense, build_sense_b0, build_sense_b0_r2star, release_scratch
 from recon.regularizers import (
     MultiScaleLowRank,
     SpatioTemporalWaveletTV,
@@ -112,8 +116,12 @@ def _build_operator(smaps_chw, omega, grid, frames, device, fn_ksp, fn_b0map, r2
         f"b0_map shape {tuple(b0_map.shape)} doesn't match k-space dims ({Nx},{Ny},{Nz})"
     )
     echo_times_yz = load_echo_times(fn_ksp, device)[..., frames]
+    # an x-slab (recon.xslabs) holds a map already clipped with the full map's range
+    with h5py.File(fn_b0map, "r") as f:
+        clip = {"b0_clip_percentile": 0.0} if f.attrs.get("b0_map_clipped", False) else {}
     if r2star_map is None:
-        return build_sense_b0(smaps_chw, omega, b0_map, echo_times_yz, L=L_b0, nbins=nbins_b0)
+        return build_sense_b0(smaps_chw, omega, b0_map, echo_times_yz, L=L_b0, nbins=nbins_b0,
+                              **clip)
     print(f"  R2* correction enabled (t_ref_s={t_ref_s * 1000:.3f} ms)...")
     r2star_map = torch.as_tensor(r2star_map).to(device)
     assert tuple(r2star_map.shape) == (Nx, Ny, Nz), (
@@ -121,6 +129,7 @@ def _build_operator(smaps_chw, omega, grid, frames, device, fn_ksp, fn_b0map, r2
     )
     return build_sense_b0_r2star(
         smaps_chw, omega, b0_map, echo_times_yz, r2star_map, t_ref_s, L=L_b0, nbins=nbins_b0,
+        **clip,
     )
 
 
@@ -188,6 +197,8 @@ def run_sense(**kwargs) -> ReconResult:
     (default) tries them in that order on each device, falling back on running out
     of memory (each keeps less solver state). Give either to use only that one.
     sigma1A: spectral norm of A; measured by power iteration when None.
+    noise_floor_values (mslr): one noise floor per scale to use instead of measuring
+    them (recon.xslabs gives every slab the full volume's).
 
     Scaling (not undone on the output, which is not quantitative):
     - the k-space is divided by sqrt(noise_var), the post-preprocessing
@@ -259,6 +270,26 @@ def run_sense(**kwargs) -> ReconResult:
     raise AssertionError("unreachable")
 
 
+def resolve_frames(fn_ksp: str, frames=None, include_warmup: bool = False) -> list[int]:
+    """The absolute frame indices run_sense reconstructs: `frames` as given, else every
+    frame from the file's n_frames_discard on (with include_warmup, every frame)."""
+    with h5py.File(fn_ksp, "r") as f:
+        nt = f["ksp_epi_zf"].shape[-1]
+        n_warmup = int(f.attrs.get("n_frames_discard", 0))
+    if frames is None:
+        first = 0 if include_warmup else n_warmup
+        if first >= nt:
+            raise ValueError(f"{fn_ksp}: all {nt} frames are warm-up frames")
+        if first:
+            print(f"Skipping the {first} warm-up frame(s) (n_frames_discard); "
+                  "include_warmup=True / --include-warmup keeps them")
+        frames = range(first, nt)
+    frames = list(frames)
+    if not frames or not all(0 <= t < nt for t in frames):
+        raise ValueError(f"frames {frames} not within the {nt} frames of {fn_ksp}")
+    return frames
+
+
 def _out_of_memory(e: BaseException) -> bool:
     """Whether e is torch (GPU or CPU) or numpy running out of memory."""
     return isinstance(e, (torch.OutOfMemoryError, MemoryError)) or (
@@ -291,6 +322,7 @@ def _run_sense_once(
     unshrink: bool = True,
     fn_init: str | None = None,
     dc_chunk: int | None = None,
+    noise_floor_values: list[float] | None = None,
     normalize_operator: bool = True,
     normalize_noise: bool = True,
     # wavelet-tv
@@ -331,18 +363,8 @@ def _run_sense_once(
     assert ksp_shape == (Nx, Ny, Nz, Nvc, ksp_shape[-1]), (
         f"smaps shape {tuple(smaps.shape)} doesn't match k-space dims {ksp_shape[:4]}"
     )
-    if frames is None:
-        first = 0 if include_warmup else n_warmup
-        if first >= ksp_shape[-1]:
-            raise ValueError(f"{fn_ksp}: all {ksp_shape[-1]} frames are warm-up frames")
-        if first:
-            print(f"Skipping the {first} warm-up frame(s) (n_frames_discard); "
-                  "include_warmup=True / --include-warmup keeps them")
-        frames = list(range(first, ksp_shape[-1]))
-    frames = list(frames)
+    frames = resolve_frames(fn_ksp, frames, include_warmup)
     Nt = len(frames)
-    if Nt == 0 or not all(0 <= t < ksp_shape[-1] for t in frames):
-        raise ValueError(f"frames {frames} not within the {ksp_shape[-1]} frames of {fn_ksp}")
 
     omega = load_omega(fn_ksp, Nx, Ny, Nz, ksp_shape[-1], device)[..., frames]
     R = (Nx * Ny * Nz) / omega[:, :, :, 0].sum().item()
@@ -420,14 +442,14 @@ def _run_sense_once(
         result = _run_mslr(A, ksp, (Nx, Ny, Nz, Nt), sigma1A, patch_sizes, strides,
                            lambda_global, mom, niters, conv_tol, normalize_operator, common, hp,
                            hp_weight, temporal, cycle_spin_seed, fn_init, dc_chunk, unshrink,
-                           device)
+                           device, noise_floor_values)
     result.meta.update(frame_meta)
     return result
 
 
 def _run_mslr(A, ksp, shape, sigma1A, patch_sizes, strides, lambda_global, mom, niters,
               conv_tol, normalize_operator, common, hp, hp_weight, temporal, cycle_spin_seed,
-              fn_init, dc_chunk, unshrink, device) -> ReconResult:
+              fn_init, dc_chunk, unshrink, device, noise_floor_values=None) -> ReconResult:
     Nx, Ny, Nz, Nt = shape
     init_X, init_shifts = None, None
     if fn_init is not None:
@@ -466,6 +488,7 @@ def _run_mslr(A, ksp, shape, sigma1A, patch_sizes, strides, lambda_global, mom, 
         dc_chunk,
         unshrink,
         init_shifts,
+        noise_floor_values,
     )
 
 
@@ -518,6 +541,7 @@ def _solve_mslr(
     dc_chunk=None,
     unshrink=False,
     init_shifts=None,
+    noise_floor_values=None,
 ) -> ReconResult:
     blocks, op_scale = A.A, 1.0  # the unscaled per-frame operators, for the chunked path
     if normalize_operator:
@@ -526,7 +550,14 @@ def _solve_mslr(
         op_scale = 1.0 / sigma1A
         sigma1A = 1.0
     floors = None
-    if lambda_global is None:
+    if lambda_global is None and noise_floor_values is not None:  # e.g. a slab: the full volume's
+        if len(noise_floor_values) != len(patch_sizes):
+            raise ValueError(
+                f"{len(noise_floor_values)} noise floors for {len(patch_sizes)} scales")
+        floors = [float(f) for f in noise_floor_values]
+        print(f"  noise floors given {[round(f, 4) for f in floors]}; "
+              f"lambda = {NOISE_FLOOR_MULTIPLIER:g} x floor")
+    elif lambda_global is None:
         floors = noise_floors(blocks, op_scale, tuple(shape[:3]), patch_sizes)
         print(f"  Monte Carlo noise floors {[round(f, 4) for f in floors]}; "
               f"lambda = {NOISE_FLOOR_MULTIPLIER:g} x floor")
@@ -837,18 +868,31 @@ def main(
     fn_b0map: str | None = None,
     R2star: bool = False,
     tag: str | None = None,
+    x_slabs: int | None = None,
+    x_margin: int | None = None,
+    fn_pre: str | None = None,
+    fn_out: str | None = None,
     **kwargs,
 ) -> str:
     """Reconstruct <datdir>/recon/<seqname>_preprocessed.h5 and save the
     result to <datdir>/recon/sense_<reg>[_b0|_b0r2star][_<tag>]/ (tag keeps
     differently configured runs apart). kwargs go to run_sense, which falls back to less
     memory-hungry settings when one runs out of memory (see its docstring).
+    x_slabs: solve that many overlapping x-slabs, x_margin voxels of overlap on each
+    side, in separate processes, and join them (recon.xslabs.run_x_slabs).
+    fn_pre / fn_out: another input file / output path (without extension) than the
+    ones named from datdir and seqname (recon.xslabs uses them for its slabs).
     Returns the output path without extension."""
-    recon_dir = os.path.join(datdir, "recon")
-    fn_pre = os.path.join(recon_dir, f"{seqname}_preprocessed.h5")
     B0 = B0 or fn_b0map is not None
     if R2star and not B0:
         raise ValueError("R2star correction requires B0 correction")
+    fn_pre = fn_pre or preprocessed_path(datdir, seqname)
+    fn_out = fn_out or output_path(datdir, seqname, reg, B0, R2star, tag, kwargs.get("frames"))
+    if x_slabs:
+        from recon.xslabs import run_x_slabs
+
+        return run_x_slabs(fn_pre, fn_out, reg, x_slabs, x_margin, B0=B0, fn_b0map=fn_b0map,
+                           R2star=R2star, seqname=seqname, **kwargs)
     if B0 and fn_b0map is None:
         fn_b0map = fn_pre
     device = resolve_device(kwargs.get("device"))
@@ -866,13 +910,35 @@ def main(
             kwargs.update(r2star_map=torch.from_numpy(r2).to(device), t_ref_s=t_ref_s)
 
     result = run_sense(fn_ksp=fn_pre, fn_smaps=fn_pre, reg=reg, fn_b0map=fn_b0map, **kwargs)
+    save_outputs(fn_out, result, fov, volume_tr, seqname=seqname, reg=reg, B0=B0, R2star=R2star,
+                 L_b0=kwargs.get("L_b0", 32))
+    # Hand the memory back for a next solve in this process: no tensor outlives a solve but
+    # the scatter buffers, but PyTorch keeps the freed blocks cached, and a second slab solved
+    # in one process (20261117vis, 2026-12-05) ran out of memory with 22 GB cached and unused.
+    del result
+    release_scratch()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+    return fn_out
 
+
+def preprocessed_path(datdir: str, seqname: str) -> str:
+    return os.path.join(datdir, "recon", f"{seqname}_preprocessed.h5")
+
+
+def output_path(datdir, seqname, reg, B0=False, R2star=False, tag=None, frames=None) -> str:
+    """<datdir>/recon/sense_<reg>[_b0|_b0r2star][_<tag>]/<seqname>_recon[_frames...], no
+    extension; the directory is created."""
     suffix = "_b0r2star" if R2star else ("_b0" if B0 else "")
-    out_dir = os.path.join(recon_dir, f"sense_{reg}{suffix}" + (f"_{tag}" if tag else ""))
+    out_dir = os.path.join(datdir, "recon", f"sense_{reg}{suffix}" + (f"_{tag}" if tag else ""))
     os.makedirs(out_dir, exist_ok=True)
-    frames = kwargs.get("frames")
-    tag = "" if frames is None else "_frames" + _format_frames(frames)
-    fn_out = os.path.join(out_dir, f"{seqname}_recon{tag}")
+    frame_tag = "" if frames is None else "_frames" + _format_frames(frames)
+    return os.path.join(out_dir, f"{seqname}_recon{frame_tag}")
+
+
+def save_outputs(fn_out, result, fov, volume_tr, *, seqname, reg, B0, R2star, L_b0=32,
+                 **extra_attrs) -> None:
+    """save_result with the settings main records in the .json."""
     save_result(
         fn_out,
         result,
@@ -881,10 +947,10 @@ def main(
         reg=reg,
         b0_corrected=B0,
         r2star_corrected=R2star,
-        L_b0=kwargs.get("L_b0", 32) if B0 else None,
+        L_b0=L_b0 if B0 else None,
         **({} if volume_tr is None else {"volume_tr": float(volume_tr)}),
+        **extra_attrs,
     )
-    return fn_out
 
 
 def _parse_frames(text: str) -> list[int]:
@@ -1021,6 +1087,18 @@ def _cli() -> None:
     p.add_argument("--tag", default=None, help="suffix for the output directory")
     p.add_argument("--sigma1A", type=float, default=None,
                    help="spectral norm of A, if known (skips the power iteration)")
+    xs = p.add_argument_group("x-slabs (none, mslr)")
+    xs.add_argument("--x-slabs", type=int, default=None, metavar="N",
+                    help="solve N overlapping slabs along x (the fully sampled readout) in "
+                    "separate processes and join them: for series that do not fit in memory")
+    xs.add_argument("--x-margin", type=int, default=None, metavar="VOXELS",
+                    help="overlap on each side of a slab's kept range, discarded at the join "
+                    "(default: mslr two patch widths, none 0)")
+    xs.add_argument("--keep-x-slabs", action="store_true",
+                    help="keep the slab inputs and solutions after the join")
+    lr.add_argument("--noise-floor", type=float, nargs="+", default=None, metavar="F",
+                    help="noise floor per scale instead of measuring it (lambda = "
+                    f"{NOISE_FLOOR_MULTIPLIER:g} x floor; --x-slabs passes the full volume's)")
     a = p.parse_args()
     if a.R2star and not (a.B0 or a.b0map):
         p.error("--R2star requires --B0")
@@ -1028,6 +1106,10 @@ def _cli() -> None:
         for action in group._group_actions:
             if a.reg != group_reg and getattr(a, action.dest) != action.default:
                 p.error(f"{action.option_strings[0]} only applies to --reg {group_reg}")
+    if (a.x_margin is not None or a.keep_x_slabs) and not a.x_slabs:
+        p.error("--x-margin / --keep-x-slabs need --x-slabs")
+    if a.x_slabs and a.reg == "wavelet-tv":
+        p.error("--x-slabs: wavelet-tv couples x over tens of voxels; use none or mslr")
     fn_pre = os.path.join(a.datdir, "recon", f"{a.seqname}_preprocessed.h5")
     if not os.path.exists(fn_pre):
         p.error(f"{fn_pre} not found (preprocess writes it; see recon/README.md's Inputs)")
@@ -1068,6 +1150,7 @@ def _cli() -> None:
             unshrink=a.unshrink,
             fn_init=a.init,
             dc_chunk=a.dc_chunk,
+            noise_floor_values=a.noise_floor,
         )
     elif a.reg == "wavelet-tv":
         kwargs.update(lamb_l1=a.lamb_l1, lamb_tv=a.lamb_tv, wave=a.wave, levels=a.levels,
@@ -1080,6 +1163,9 @@ def _cli() -> None:
         fn_b0map=a.b0map,
         R2star=a.R2star,
         tag=a.tag,
+        x_slabs=a.x_slabs,
+        x_margin=a.x_margin,
+        **({"keep_x_slabs": True} if a.keep_x_slabs else {}),
         **kwargs,
     )
 

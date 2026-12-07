@@ -1272,6 +1272,23 @@ segments of 20 (`--init`, a new cycle-spin seed each), 4.0 h (143 s/iteration wi
 setup of each segment),
 because the GPU had to be free by a deadline and a segment is saved when it ends.
 
+**X-slabs** (`recon/xslabs.py`, `--x-slabs N`, 2026-12-06, user request after the 20261117vis
+1 mm run did not fit the A6000 whole): kx is fully sampled, so after an inverse FFT along kx the
+data term is a sum over x and a slab is exactly that part of the problem (CG in slabs = whole to
+3e-7; the separation of Lustig, Donoho & Pauly's 3D Cartesian CS, MRM 2007,
+doi:10.1002/mrm.21391, whose per-plane penalty made it exact); only the 3D patches of `mslr`
+couple across a cut. Slabs overlap by `--x-margin` (default two
+patch widths), start on the patch grid (so their grids are the full volume's, shift for shift,
+under cycle spinning: an off-grid start gave a different tiling, 8-18% apart), and get the full
+volume's sigma1A and noise floors, measured once in a subprocess. Worst-x difference from the
+whole-volume solve on synthetic data: 5-11% with no margin, 0.01-0.08% at two patch widths, 1e-6
+at three. Every slab is solved in its own process: in one process the second slab ran out of
+memory twice (20261117vis, Dec 4 and 5) with 22 GB cached but unused by PyTorch (checked on the
+CPU: no tensor outlives a solve but the scatter buffer, so it was the allocator's cache, which
+`main()` now empties). Not allowed: `full` patches, `wavelet-tv` (coarse wavelets span tens of
+voxels and wrap), `--b0map`, `--init`. Not yet done: the same comparison on real data (planned on
+20261117vis, ~40 frames, whole volume vs 2 slabs).
+
 `SENSE_B0`/`SENSE_B0_R2star` add B0 off-resonance (and R2* decay) modeling on
 top of `SENSE` -- see the "B0 off-resonance correction" subsection below for
 the design and investigation history. `studies.py`'s `sweep` and `benchmark`
