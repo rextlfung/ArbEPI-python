@@ -61,14 +61,20 @@ def test_write_index_reads_reports_beside_the_maps(tmp_path):
         d = tmp_path / name
         d.mkdir()
         (d / "metrics.json").write_text(json.dumps({
-            "name": name, "n_active": n, "n_counter_active": 5, "z_fdr": 3.0,
-            "split_half_odd_even": {"z_pearson": 0.4, "dice": 0.5}, "test_retest": {"auc": 0.8}}))
+            "name": name, "n_active": n, "n_counter_active": 5, "t_fdr": 3.25,
+            "split_half_odd_even": {"t_pearson": 0.4, "dice": 0.5}, "test_retest": {"auc": 0.8}}))
+    old = tmp_path / "2.4mm_radial_wtv0.005"  # a report from before z-scores were dropped
+    old.mkdir()
+    (old / "metrics.json").write_text(json.dumps({
+        "name": old.name, "n_active": 7, "n_counter_active": 5, "z_fdr": 3.0,
+        "split_half_odd_even": {"z_pearson": 0.4, "dice": 0.5}, "test_retest": {"auc": 0.8}}))
     other = tmp_path / "method_comparison"  # not a report: it has a metrics.json of its own
     other.mkdir()
     (other / "metrics.json").write_text(json.dumps({"tsnr": [1.0]}))
     write_index(str(tmp_path))
     text = (tmp_path / "stats.md").read_text()
     assert "[2.4mm_pd_wtv0.005](2.4mm_pd_wtv0.005/report.md)" in text and text.index("caipi") < text.index("_pd_")
+    assert "| 100 | 5 | 3.25 | 0.40 |" in text and "| 7 | 5 | n/a | n/a |" in text
     assert not (tmp_path / "reports").exists()
 
 

@@ -411,15 +411,15 @@
 <path d="M470 3473 V3555" class="flow"/>
 <path d="M470 3543 V3555" class="flow" marker-end="url(#ah)"/>
 <rect x="55" y="3557" width="1030" height="104" rx="6" class="box ana"/>
-<text x="71" y="3579" class="t-title">Activation maps: GLM t- and z-scores</text>
+<text x="71" y="3579" class="t-title">Activation maps: GLM t-scores</text>
 <text x="71" y="3597" class="t-mono">analyze/ · python -m analyze</text>
 <text x="71" y="3615" class="t-text">Design: task blocks convolved with the canonical HRF, plus DCT drift terms (periods &gt; 128 s) and a constant. Brain mask: the postprocess one when given, else FSL bet if on</text>
-<text x="71" y="3631" class="t-text">PATH (else brainextractor) on the temporal mean. Fit: SPM-style AR(1) prewhitening with one coefficient pooled over voxels; contrast t, z at the same tail probability, FDR. The</text>
+<text x="71" y="3631" class="t-text">PATH (else brainextractor) on the temporal mean. Fit: SPM-style AR(1) prewhitening with one coefficient pooled over voxels; contrast t and percent signal change, FDR. The</text>
 <text x="71" y="3647" class="t-text">summed image and each mslr scale are analyzed separately.</text>
 <path d="M470 3661 V3685" class="flow" marker-end="url(#ah)"/>
 <rect x="55" y="3687" width="1030" height="60" rx="12" class="chip "/>
 <text x="69" y="3709" class="t-mono-b">&lt;out&gt;/</text>
-<text x="69" y="3725" class="t-mono-s">&lt;name&gt;_{sum|scale0|scale1...}_{t,z,psc}.nii.gz · &lt;name&gt;_mask.nii.gz · &lt;name&gt;_summary.json</text>
+<text x="69" y="3725" class="t-mono-s">&lt;name&gt;_{sum|scale0|scale1...}_{t,psc}.nii.gz · &lt;name&gt;_mask.nii.gz · &lt;name&gt;_summary.json</text>
 <path d="M470 3747 V3765" class="flow"/>
 <path d="M220 3765 H920" class="flow"/>
 <path d="M220 3765 V3779" class="flow" marker-end="url(#ah)"/>

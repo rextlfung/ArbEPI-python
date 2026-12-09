@@ -1,8 +1,7 @@
-"""analyze.design / analyze.glm: design matrix, AR(1) prewhitening, z, FDR."""
+"""analyze.design / analyze.glm: design matrix, AR(1) prewhitening, FDR."""
 
 import numpy as np
 import pytest
-from scipy import stats
 
 from analyze import glm
 from analyze.design import (
@@ -72,14 +71,6 @@ def test_condition_validates_durations():
         Condition("x", (0,), (0,))
 
 
-def test_t_to_z_matches_naive_form_and_does_not_saturate():
-    t = np.array([-4.0, -0.5, 0.0, 2.0, 6.0])
-    naive = np.sign(t) * stats.norm.isf(stats.t.sf(np.abs(t), 50))
-    assert np.allclose(glm.t_to_z(t, 50), naive, atol=1e-9)
-    z = glm.t_to_z(np.array([80.0]), 100)[0]  # F_t rounds to 1 in the naive form
-    assert np.isfinite(z) and z > 8.3
-
-
 def test_fdr_and_bonferroni():
     rng = np.random.default_rng(0)
     p = np.concatenate([rng.uniform(size=9000), rng.uniform(0, 1e-5, size=1000)])
@@ -103,7 +94,6 @@ def test_ols_matches_closed_form_and_known_beta():
     assert abs(r.beta[:, 0].mean() - 2.0) < 0.1
     ref = np.linalg.lstsq(X, Y.T, rcond=None)[0].T
     assert np.allclose(r.beta, ref, atol=1e-4)
-    assert np.allclose(r.z, glm.t_to_z(r.t, r.dof), atol=1e-4)
 
 
 def test_ar1_recovers_rho_and_calibrates_the_null():

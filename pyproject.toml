@@ -60,7 +60,7 @@ recon = [
     "ipykernel",  # to run recon/demo.ipynb in this venv
     "nbclient",  # to execute notebooks from scripts (nbclient.NotebookClient)
 ]
-# Activation maps from reconstructions (analyze/): GLM t/z-scores on recon/'s
+# Activation maps from reconstructions (analyze/): GLM t-scores on recon/'s
 # output. Plain numpy/scipy plus h5py and nibabel for I/O; brainextractor is a
 # pure-Python BET for the brain mask (FSL's own `bet` is used instead when it is
 # on PATH). No torch, so it runs in the main .venv.

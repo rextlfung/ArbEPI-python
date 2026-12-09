@@ -4,14 +4,14 @@
     report.md, activation_{1..5}.png, counter_activation_{1..3}.png, timeseries.png, cycle_average.png, spectrum.png, split_half.png,
     reliability_histogram.png, roc.png, metrics.json     (and analysis/stats.md indexing them)
 
-Sections, in order: (1) activation maps: z of the Benjamini-Hochberg FDR (q < 0.05, two-sided, brain mask)
+Sections, in order: (1) activation maps: t of the Benjamini-Hochberg FDR (q < 0.05, two-sided, brain mask)
 survivors over the T1-weighted dual-echo GRE (on the EPI grid), orthogonal views through the five strongest
 distinct peaks, and through the three most counter-active ones; (2) time and frequency domain: active (red), counter-active (blue) and inactive (black) voxel
 sets as time series, cycle average and spectrum, and task / non-task power ratios; (3) reproducibility:
 odd vs even cycle split half, and test-retest with the mixed-binomial model and estimated ROC (Genovese,
 Noll & Eddy 1997).
 
-Reads the saved NIfTIs (*_sum_t, *_sum_z, *_sum_psc, *_mask), the reconstruction's series and the GRE in
+Reads the saved NIfTIs (*_sum_t, *_sum_psc, *_mask), the reconstruction's series and the GRE in
 recon/<run>_preprocessed.h5; the full-run maps are never refit; the split-half and replicate fits are done
 here (about a minute).
     python -m analyze.report --root DIR [--only SUBSTRING] [--force]
@@ -40,20 +40,20 @@ from simulate_fmri.analysis import alias, fit_mixed_binomial, levels
 
 Q_FDR = 0.05
 TR_REPLICATES = 4  # test-retest: interleaved replicates of the run
-Z_GRID = np.array([1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0])  # thresholds of the mixed-binomial model
-Z_HIST = 3.0  # threshold of the reliability-map histogram
-Z_MAX = 8.0  # one colour range for every figure
+T_GRID = np.array([1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0])  # thresholds of the mixed-binomial model
+T_HIST = 3.0  # threshold of the reliability-map histogram
+T_MAX = 8.0  # one colour range for every figure
 LOWBAND_HZ = 0.15
 RESP_BAND = (0.2, 0.4)  # Hz, usual breathing
 CARDIAC_BAND = (0.8, 1.3)  # Hz, usual heart rate; drawn where it aliases to at this frame rate
 
 
-def _zcmap(thr):
-    """Transparent for |z| < thr; red -> yellow above, blue -> cyan below."""
-    v = np.linspace(-Z_MAX, Z_MAX, 512)
+def _tcmap(thr):
+    """Transparent for |t| < thr; red -> yellow above, blue -> cyan below."""
+    v = np.linspace(-T_MAX, T_MAX, 512)
     out = np.zeros((v.size, 4))
     pos, neg = v >= thr, v <= -thr
-    f = np.clip((np.abs(v) - thr) / max(Z_MAX - thr, 1e-6), 0, 1)
+    f = np.clip((np.abs(v) - thr) / max(T_MAX - thr, 1e-6), 0, 1)
     out[pos] = np.column_stack([np.ones(pos.sum()), 0.1 + 0.9 * f[pos], np.zeros(pos.sum()), np.ones(pos.sum())])
     out[neg] = np.column_stack([np.zeros(neg.sum()), 0.3 + 0.7 * f[neg], np.ones(neg.sum()), np.ones(neg.sum())])
     return ListedColormap(out)
@@ -219,7 +219,7 @@ def fit_cycle_groups(L, Y, paradigm, groups):
     """One GLM per group of cycles (each a set of 0-based cycle indices), on those frames only.
     The regressor and the drift columns are the full run's, restricted to the frames, so the HRF and
     the slow drift carry across the gaps; the AR(1) filter restarts at every cycle. Returns a list of
-    analyze.glm.GLMResult (its t, z, dof and rho are what the report reads)."""
+    analyze.glm.GLMResult (its t, dof and rho are what the report reads)."""
     cyc = cycle_index(L, paradigm)
     out = []
     for g in groups:
@@ -234,7 +234,7 @@ def fit_cycle_groups(L, Y, paradigm, groups):
 
 
 N_PEAKS = 5  # ortho views, one per activation peak
-N_COUNTER_PEAKS = 3  # and one per counter-activation (most negative z) peak
+N_COUNTER_PEAKS = 3  # and one per counter-activation (most negative t) peak
 PEAK_SEP_MM = 15.0  # peaks closer than this to a stronger one belong to the same cluster
 DPI = 130
 COL = {'active': 'tab:red', 'inactive': 'k', 'counter-active': 'tab:blue'}
@@ -247,17 +247,17 @@ def load_underlay(gre_h5):
         return np.asarray(f['degre/img_echoes'][..., 0], dtype=np.float32)
 
 
-def top_peaks(z, brain, vox, n=N_PEAKS, sep_mm=PEAK_SEP_MM, sign=1):
-    """Indices (i, j, k) of the n highest-z brain voxels (sign=-1: the n lowest, the most counter-active), each at
+def top_peaks(t, brain, vox, n=N_PEAKS, sep_mm=PEAK_SEP_MM, sign=1):
+    """Indices (i, j, k) of the n highest-t brain voxels (sign=-1: the n lowest, the most counter-active), each at
     least sep_mm from every stronger one picked (the next-highest voxel of a cluster is its neighbour and adds no new
     activation pattern)."""
-    zb = np.where(brain & (sign * z > 0), sign * z, -np.inf)
-    order = np.argsort(zb.ravel())[::-1][:200000]
+    tb = np.where(brain & (sign * t > 0), sign * t, -np.inf)
+    order = np.argsort(tb.ravel())[::-1][:200000]
     picked = []
     for o in order:
-        if not np.isfinite(zb.flat[o]):
+        if not np.isfinite(tb.flat[o]):
             break
-        p = np.array(np.unravel_index(o, z.shape))
+        p = np.array(np.unravel_index(o, t.shape))
         if all(np.linalg.norm((p - q) * vox) >= sep_mm for q in picked):
             picked.append(p)
             if len(picked) == n:
@@ -270,11 +270,11 @@ def _extent(n, d):
     return lo, lo + n * d
 
 
-def plot_ortho(fn, under, z, survm, brain, peak, vox, z_fdr, title):
-    """Axial, coronal and sagittal slices through `peak`: FDR survivors' z over the GRE, mm from the centre voxel."""
+def plot_ortho(fn, under, t, survm, brain, peak, vox, t_fdr, title):
+    """Axial, coronal and sagittal slices through `peak`: FDR survivors' t over the GRE, mm from the centre voxel."""
     shape = under.shape
     vmax = float(np.percentile(under[brain], 99.5))
-    cmap, norm = _zcmap(z_fdr), Normalize(-Z_MAX, Z_MAX)
+    cmap, norm = _tcmap(t_fdr), Normalize(-T_MAX, T_MAX)
     views = [('axial', (0, 1), 'x', 'y'), ('coronal', (0, 2), 'x', 'z'), ('sagittal', (1, 2), 'y', 'z')]
     widths = [shape[a] * vox[a] for (_, (a, _b), _, _) in views]
     fig = plt.figure(figsize=(13.5, 4.6), constrained_layout=True)
@@ -288,7 +288,7 @@ def plot_ortho(fn, under, z, survm, brain, peak, vox, z_fdr, title):
         ext = [xl, xh, yl, yh]
         ax = fig.add_subplot(gs[0, col])
         ax.imshow(under[sl].T, cmap='gray', vmin=0, vmax=vmax, origin='lower', extent=ext, interpolation='nearest')
-        ax.imshow(np.ma.masked_where(~survm[sl].T, z[sl].T), cmap=cmap, norm=norm, origin='lower', extent=ext,
+        ax.imshow(np.ma.masked_where(~survm[sl].T, t[sl].T), cmap=cmap, norm=norm, origin='lower', extent=ext,
                   interpolation='nearest', alpha=0.85)
         ax.axvline((peak[da] - shape[da] // 2) * vox[da], color='c', lw=0.6, alpha=0.8)
         ax.axhline((peak[db] - shape[db] // 2) * vox[db], color='c', lw=0.6, alpha=0.8)
@@ -297,7 +297,7 @@ def plot_ortho(fn, under, z, survm, brain, peak, vox, z_fdr, title):
         ax.set_ylabel(f'{lb} (mm)')
     cax = fig.add_subplot(gs[1, :])
     cb = fig.colorbar(matplotlib.cm.ScalarMappable(norm=norm, cmap=cmap), cax=cax, orientation='horizontal')
-    cb.set_label(f'z of FDR survivors (|z| > {z_fdr:.2f}) over the GRE', fontsize=8)
+    cb.set_label(f't of FDR survivors (|t| > {t_fdr:.2f}) over the GRE', fontsize=8)
     fig.suptitle(title, fontsize=11)
     fig.savefig(fn, dpi=DPI)
     plt.close(fig)
@@ -371,14 +371,14 @@ def plot_spectrum(fn, f_p, ps, n_set, f0, tr, nt):
 def plot_split_half(fn, r1, r2, rep, odd, even):
     fig, ax = plt.subplots(figsize=(6.2, 5.2), constrained_layout=True)
     lim = 10
-    hb = ax.hexbin(np.clip(r1.z, -lim, lim), np.clip(r2.z, -lim, lim), gridsize=70, bins='log', mincnt=1,
+    hb = ax.hexbin(np.clip(r1.t, -lim, lim), np.clip(r2.t, -lim, lim), gridsize=70, bins='log', mincnt=1,
                    cmap='viridis', extent=(-lim, lim, -lim, lim))
-    for zt, kind in ((rep['z_fdr_odd'], 'x'), (rep['z_fdr_even'], 'y')):
-        if np.isfinite(zt):
+    for tt, kind in ((rep['t_fdr_odd'], 'x'), (rep['t_fdr_even'], 'y')):
+        if np.isfinite(tt):
             for sgn in (-1, 1):
-                (ax.axvline if kind == 'x' else ax.axhline)(sgn * zt, color='r', lw=0.8, ls='--')
-    ax.set_xlabel(f'z from the odd cycles only ({odd})')
-    ax.set_ylabel(f'z from the even cycles only ({even})')
+                (ax.axvline if kind == 'x' else ax.axhline)(sgn * tt, color='r', lw=0.8, ls='--')
+    ax.set_xlabel(f't from the odd cycles only ({odd})')
+    ax.set_ylabel(f't from the even cycles only ({even})')
     fig.colorbar(hb, ax=ax, shrink=0.8, pad=0.01).set_label('voxels per bin (log)', fontsize=8)
     fig.savefig(fn, dpi=DPI)
     plt.close(fig)
@@ -399,7 +399,7 @@ def plot_reliability(fn, Rv, mb, M, k0, n_vox):
     ax.set_yscale('log')
     ax.set_ylim(0.5, n_vox * 3)
     ax.set_xticks(ks)
-    ax.set_xlabel(f'R: replicates (of {M}) in which the voxel has z > {Z_GRID[k0]:g}')
+    ax.set_xlabel(f'R: replicates (of {M}) in which the voxel has t > {T_GRID[k0]:g}')
     ax.set_ylabel('voxels')
     ax.legend(fontsize=8, loc='upper right')
     fig.savefig(fn, dpi=DPI)
@@ -412,11 +412,11 @@ def plot_roc(fn, mb, kb, fpr_roc, tpr_roc):
     if mb is not None:
         ax.plot(fpr_roc, tpr_roc, color='tab:purple', lw=1.2)
         ax.plot(mb.p_inactive, mb.p_active, 'o', color='tab:purple', ms=5)
-        for i, zt in enumerate(Z_GRID):
-            ax.annotate(f'{zt:g}', (mb.p_inactive[i], mb.p_active[i]), textcoords='offset points', xytext=(5, -9),
+        for i, tt in enumerate(T_GRID):
+            ax.annotate(f'{tt:g}', (mb.p_inactive[i], mb.p_active[i]), textcoords='offset points', xytext=(5, -9),
                         fontsize=7)
         ax.plot(mb.p_inactive[kb], mb.p_active[kb], 'o', ms=12, mfc='none', mec='k', ls='--',
-                label=f'best of the grid: z > {Z_GRID[kb]:g}')
+                label=f'best of the grid: t > {T_GRID[kb]:g}')
         ax.legend(fontsize=8, loc='lower right')
     else:
         ax.text(0.5, 0.5, 'mixed-binomial fit failed', ha='center', transform=ax.transAxes)
@@ -468,8 +468,7 @@ def make_report(analysis_dir, loaded=None, out_root=None, paradigm=None, force=F
     summ = json.load(open(f'{analysis_dir}/{base}_summary.json'))
     tr = summ['tr']
     sm = summ['scales']['sum']
-    z = np.asarray(nib.load(f'{analysis_dir}/{base}_sum_z.nii.gz').dataobj, dtype=np.float32)
-    t_vol = np.asarray(nib.load(f'{analysis_dir}/{base}_sum_t.nii.gz').dataobj, dtype=np.float32)
+    t_map = np.asarray(nib.load(f'{analysis_dir}/{base}_sum_t.nii.gz').dataobj, dtype=np.float32)
     psc_map = np.asarray(nib.load(f'{analysis_dir}/{base}_sum_psc.nii.gz').dataobj, dtype=np.float32)
     brain = np.asarray(nib.load(f'{analysis_dir}/{base}_mask.nii.gz').dataobj) > 0
 
@@ -477,16 +476,16 @@ def make_report(analysis_dir, loaded=None, out_root=None, paradigm=None, force=F
                 else recon_path(root, run, tag, summ))
     L = loaded or Loaded(h5, tr, partial(block_onsets, paradigm), paradigm)
     vox = np.asarray(summ['voxel_size_mm'], dtype=float)
-    shape = z.shape
+    shape = t_map.shape
 
     # ---- the three sets, on the saved t map (brain-mask voxels only)
-    surv = fdr_survivors(t_vol[brain], sm['dof'])
-    zb_ = z[brain]
-    sets = {'active': surv & (zb_ > 0), 'inactive': ~surv, 'counter-active': surv & (zb_ < 0)}
+    tb = t_map[brain]
+    surv = fdr_survivors(tb, sm['dof'])
+    sets = {'active': surv & (tb > 0), 'inactive': ~surv, 'counter-active': surv & (tb < 0)}
     n_set = {k: int(v.sum()) for k, v in sets.items()}
     n_vox = int(brain.sum())
-    z_fdr = float(np.abs(zb_[surv]).min()) if surv.any() else np.inf
-    zthr_s = f'{z_fdr:.2f}' if np.isfinite(z_fdr) else 'none'
+    t_fdr = float(np.abs(tb[surv]).min()) if surv.any() else np.inf
+    tthr_s = f'{t_fdr:.2f}' if np.isfinite(t_fdr) else 'none'
     survm = np.zeros(shape, bool)
     survm[brain] = surv
 
@@ -501,49 +500,49 @@ def make_report(analysis_dir, loaded=None, out_root=None, paradigm=None, force=F
     gre = load_underlay(gre_h5)
     if gre.shape != shape:
         raise ValueError(f'GRE {gre.shape} is not on the EPI grid {shape}')
-    peaks = top_peaks(z, brain, vox)
+    peaks = top_peaks(t_map, brain, vox)
     peak_rows = []
     counter_rows = []
     for rows, pks, prefix, label in ((peak_rows, peaks, 'activation', 'peak'),
-                                     (counter_rows, top_peaks(z, brain, vox, n=N_COUNTER_PEAKS, sign=-1),
+                                     (counter_rows, top_peaks(t_map, brain, vox, n=N_COUNTER_PEAKS, sign=-1),
                                       'counter_activation', 'counter-active peak')):
         for n, pk in enumerate(pks, 1):
             mm = [(d - sh // 2) * v for d, sh, v in zip(pk, shape, vox)]
-            rows.append(dict(rank=n, voxel=list(pk), mm=mm, z=float(z[pk]), psc=float(psc_map[pk]),
+            rows.append(dict(rank=n, voxel=list(pk), mm=mm, t=float(t_map[pk]), psc=float(psc_map[pk]),
                              survives=bool(survm[pk])))
-            plot_ortho(f'{out}/{prefix}_{n}.png', gre, z, survm, brain, pk, vox, z_fdr,
-                       f'{label} {n}: z = {z[pk]:.2f} at (x, y, z) = ({mm[0]:.0f}, {mm[1]:.0f}, {mm[2]:.0f}) mm')
+            plot_ortho(f'{out}/{prefix}_{n}.png', gre, t_map, survm, brain, pk, vox, t_fdr,
+                       f'{label} {n}: t = {t_map[pk]:.2f} at (x, y, z) = ({mm[0]:.0f}, {mm[1]:.0f}, {mm[2]:.0f}) mm')
 
     # ---- 3a. odd vs even cycles (split half)
     ncyc_all = paradigm['n_cycles']
     (r1, r2) = fit_cycle_groups(L, Y, paradigm, [range(0, ncyc_all, 2), range(1, ncyc_all, 2)])
     s1, s2 = fdr_survivors(r1.t, r1.dof), fdr_survivors(r2.t, r2.dof)
-    a1, a2 = s1 & (r1.z > 0), s2 & (r2.z > 0)
+    a1, a2 = s1 & (r1.t > 0), s2 & (r2.t > 0)
     n1, n2, nb_ = int(a1.sum()), int(a2.sum()), int((a1 & a2).sum())
     act = sets['active']
     rep = {
-        'z_pearson': float(np.corrcoef(r1.z, r2.z)[0, 1]),
-        'z_spearman': float(st.spearmanr(r1.z, r2.z)[0]),
+        't_pearson': float(np.corrcoef(r1.t, r2.t)[0, 1]),
+        't_spearman': float(st.spearmanr(r1.t, r2.t)[0]),
         'n_active_odd': n1, 'n_active_even': n2, 'n_both': nb_,
         'dice': float(2 * nb_ / (n1 + n2)) if n1 + n2 else float('nan'),
         'dice_chance': float(2 * (n1 * n2 / n_vox) / (n1 + n2)) if n1 + n2 else float('nan'),
         'frac_full_active_in_both': float((a1 & a2 & act).sum() / act.sum()) if n_set['active'] else float('nan'),
-        'z_fdr_odd': float(np.abs(r1.z[s1]).min()) if s1.any() else float('inf'),
-        'z_fdr_even': float(np.abs(r2.z[s2]).min()) if s2.any() else float('inf'),
+        't_fdr_odd': float(np.abs(r1.t[s1]).min()) if s1.any() else float('inf'),
+        't_fdr_even': float(np.abs(r2.t[s2]).min()) if s2.any() else float('inf'),
     }
 
     # ---- 3b. test-retest: M interleaved replicates, mixed-binomial model (Genovese, Noll & Eddy 1997)
     M = max(2, min(TR_REPLICATES, ncyc_all // 2))
     reps = fit_cycle_groups(L, Y, paradigm, [range(r, ncyc_all, M) for r in range(M)])
-    scores = np.stack([r.z for r in reps])
+    scores = np.stack([r.t for r in reps])
     mb = None
     try:
-        mb = fit_mixed_binomial(levels(scores, Z_GRID), n_thresholds=len(Z_GRID))
+        mb = fit_mixed_binomial(levels(scores, T_GRID), n_thresholds=len(T_GRID))
     except Exception as e:  # e.g. nothing exceeds any threshold
         print(f'  mixed-binomial fit failed for {name}: {e!r}', flush=True)
-    k0 = int(np.argmin(np.abs(Z_GRID - Z_HIST)))
-    Rv = (scores >= Z_GRID[k0]).sum(axis=0)
-    tr_stats = {'M': M, 'cycles_per_replicate': ncyc_all // M, 'thresholds_z': Z_GRID.tolist()}
+    k0 = int(np.argmin(np.abs(T_GRID - T_HIST)))
+    Rv = (scores >= T_GRID[k0]).sum(axis=0)
+    tr_stats = {'M': M, 'cycles_per_replicate': ncyc_all // M, 'thresholds_t': T_GRID.tolist()}
     kb, fpr_roc, tpr_roc = 0, None, None
     if mb is not None:
         crit = mb.lam * mb.p_active + (1 - mb.lam) * (1 - mb.p_inactive)
@@ -552,7 +551,7 @@ def make_report(analysis_dir, loaded=None, out_root=None, paradigm=None, force=F
         fpr_roc = np.r_[0.0, mb.p_inactive[order], 1.0]
         tpr_roc = np.r_[0.0, mb.p_active[order], 1.0]
         tr_stats.update(lam=float(mb.lam), n_est_active=float(mb.lam * n_vox), tpr=mb.p_active.tolist(),
-                        fpr=mb.p_inactive.tolist(), best_z=float(Z_GRID[kb]), best_tpr=float(mb.p_active[kb]),
+                        fpr=mb.p_inactive.tolist(), best_t=float(T_GRID[kb]), best_tpr=float(mb.p_active[kb]),
                         best_fpr=float(mb.p_inactive[kb]), auc=float(np.trapezoid(tpr_roc, fpr_roc)))
 
     # ---- 2. one pass: mean +- SE over voxels of the series and of the periodogram, per set
@@ -607,9 +606,9 @@ def make_report(analysis_dir, loaded=None, out_root=None, paradigm=None, force=F
               f'{paradigm["task_onset_s"]:g} s. Only voxels inside the brain mask ({n_vox}) are ever classified.\n')
     md.append(_md_table(['', 'value'], [
         ['activation criterion', f'Benjamini-Hochberg FDR q < {Q_FDR:g}, two-sided, over the brain mask'],
-        ['\\|z\\| threshold at that q', zthr_s],
-        ['active (survivor, z > 0)', n_set['active']],
-        ['counter-active (survivor, z < 0)', n_set['counter-active']],
+        ['\\|t\\| threshold at that q', tthr_s],
+        ['active (survivor, t > 0)', n_set['active']],
+        ['counter-active (survivor, t < 0)', n_set['counter-active']],
         ['inactive (not a survivor)', n_set['inactive']],
         ['mean task effect, active / counter-active', f'{_num(eff["active"], ".2f")} % / '
                                                       f'{_num(eff["counter-active"], ".2f")} %'],
@@ -617,24 +616,24 @@ def make_report(analysis_dir, loaded=None, out_root=None, paradigm=None, force=F
     ]) + '\n')
 
     md.append('## 1. Activation maps\n')
-    md.append(f'z of the FDR survivors (red/yellow z > 0, blue/cyan z < 0), overlaid on the first-echo magnitude of the '
+    md.append(f't of the FDR survivors (red/yellow t > 0, blue/cyan t < 0), overlaid on the first-echo magnitude of the '
               'dual-echo GRE (T1-weighted), which preprocessing resamples onto the EPI grid, so the overlay is voxel '
               'for voxel; residual misregistration (B0 distortion of the EPI, head motion between the GRE and the '
               'EPI) is not corrected. Axes are mm from the centre voxel. The five views are cut through the five '
-              f'highest-z voxels that are at least {PEAK_SEP_MM:g} mm apart (otherwise the next-highest voxels are '
+              f'highest-t voxels that are at least {PEAK_SEP_MM:g} mm apart (otherwise the next-highest voxels are '
               'neighbours of the first peak and show the same cluster). Cyan crosshairs mark the peak voxel.\n')
-    md.append(_md_table(['peak', 'voxel (i, j, k)', '(x, y, z) mm', 'z', 'task effect (%)', 'FDR survivor'],
+    md.append(_md_table(['peak', 'voxel (i, j, k)', '(x, y, z) mm', 't', 'task effect (%)', 'FDR survivor'],
                         [[r['rank'], tuple(r['voxel']), '({:.0f}, {:.0f}, {:.0f})'.format(*r['mm']),
-                          f'{r["z"]:.2f}', f'{r["psc"]:.2f}', 'yes' if r['survives'] else 'no']
+                          f'{r["t"]:.2f}', f'{r["psc"]:.2f}', 'yes' if r['survives'] else 'no']
                          for r in peak_rows]) + '\n')
     for r in peak_rows:
         md.append(f'![peak {r["rank"]}](activation_{r["rank"]}.png)\n')
     md.append('### Counter-active peaks\n')
-    md.append(f'The same views through the {N_COUNTER_PEAKS} lowest-z (most counter-active) brain voxels, at least '
+    md.append(f'The same views through the {N_COUNTER_PEAKS} lowest-t (most counter-active) brain voxels, at least '
               f'{PEAK_SEP_MM:g} mm apart.\n')
-    md.append(_md_table(['peak', 'voxel (i, j, k)', '(x, y, z) mm', 'z', 'task effect (%)', 'FDR survivor'],
+    md.append(_md_table(['peak', 'voxel (i, j, k)', '(x, y, z) mm', 't', 'task effect (%)', 'FDR survivor'],
                         [[r['rank'], tuple(r['voxel']), '({:.0f}, {:.0f}, {:.0f})'.format(*r['mm']),
-                          f'{r["z"]:.2f}', f'{r["psc"]:.2f}', 'yes' if r['survives'] else 'no']
+                          f'{r["t"]:.2f}', f'{r["psc"]:.2f}', 'yes' if r['survives'] else 'no']
                          for r in counter_rows]) + '\n')
     for r in counter_rows:
         md.append(f'![counter-active peak {r["rank"]}](counter_activation_{r["rank"]}.png)\n')
@@ -678,7 +677,7 @@ def make_report(analysis_dir, loaded=None, out_root=None, paradigm=None, force=F
               'reconstruction pieces affect them equally; but neighbouring cycles share slow noise and HRF tails, and '
               'both halves come from one joint reconstruction, so read the agreement as an upper bound on '
               'test-retest reliability.\n')
-    md.append('Each hexagon groups brain voxels by their z from the odd (x) and even (y) fits. Noise alone gives a '
+    md.append('Each hexagon groups brain voxels by their t from the odd (x) and even (y) fits. Noise alone gives a '
               'round cloud centred on 0; a stable effect pulls voxels onto the diagonal. Red dashed lines are each '
               'half\'s own FDR threshold: beyond both in the upper-right corner is active in both halves, beyond '
               'one only is a fragile call.\n')
@@ -686,9 +685,9 @@ def make_report(analysis_dir, loaded=None, out_root=None, paradigm=None, force=F
     md.append(_md_table(['', 'value'], [
         ['dof (odd / even)', f'{r1.dof:.0f} / {r2.dof:.0f}'],
         ['AR(1) rho (odd / even)', f'{r1.rho:.2f} / {r2.rho:.2f}'],
-        ['\\|z\\| threshold (odd / even)', f'{rep["z_fdr_odd"]:.2f} / {rep["z_fdr_even"]:.2f}'],
-        ['z correlation, Pearson', f'{rep["z_pearson"]:.2f}'],
-        ['z correlation, Spearman', f'{rep["z_spearman"]:.2f}'],
+        ['\\|t\\| threshold (odd / even)', f'{rep["t_fdr_odd"]:.2f} / {rep["t_fdr_even"]:.2f}'],
+        ['t correlation, Pearson', f'{rep["t_pearson"]:.2f}'],
+        ['t correlation, Spearman', f'{rep["t_spearman"]:.2f}'],
         ['active: odd / even', f'{n1} / {n2}'],
         ['active in both', nb_],
         ['Dice (chance level)', f'{rep["dice"]:.2f} ({rep["dice_chance"]:.3f})'],
@@ -701,24 +700,24 @@ def make_report(analysis_dir, loaded=None, out_root=None, paradigm=None, force=F
               'stable.\n')
     md.append('### Test-retest reliability and ROC\n')
     md.append(f'(Genovese, Noll & Eddy, MRM 1997;38:497.) The run is cut into M = {M} replicates of '
-              f'{ncyc_all // M} cycles, taken {M} cycles apart, and the GLM is fit to each. At each z threshold a voxel is '
+              f'{ncyc_all // M} cycles, taken {M} cycles apart, and the GLM is fit to each. At each t threshold a voxel is '
               'called active or not in each replicate. Without ground truth, a mixed-binomial model estimates it: '
               'a voxel is truly active with probability λ; if truly active it is called active in a replicate with '
               'probability p_A (true-positive rate), if not with p_I (false-positive rate), independently across '
               'replicates. All thresholds are fit together, sharing λ.\n')
     md.append(f'**Reliability map histogram.** Voxels by R, the number of replicates in which they exceed '
-              f'z = {Z_GRID[k0]:g}. Bars are observed; the orange line is the fitted mixture, red and black its truly '
+              f't = {T_GRID[k0]:g}. Bars are observed; the orange line is the fitted mixture, red and black its truly '
               'active and inactive parts. Voxels piled at R = M with a flat middle are reliably detected; many at '
               'R = 1-2 are calls that do not repeat.\n')
     md.append('![reliability histogram](reliability_histogram.png)\n')
-    md.append('**Estimated ROC.** Each point is one threshold at (p_I, p_A) from the fit (labels: z threshold). Up and '
+    md.append('**Estimated ROC.** Each point is one threshold at (p_I, p_A) from the fit (labels: t threshold). Up and '
               'to the left is better; the dotted diagonal is chance; the circle maximises '
               'λ p_A + (1 − λ)(1 − p_I) over the grid.\n')
     md.append('![ROC](roc.png)\n')
     md.append(_md_table(['', 'value'], [
         ['λ (truly active share)', _num(tr_stats.get('lam'), '.4f')],
         ['estimated truly active voxels', _num(tr_stats.get('n_est_active'), '.0f')],
-        ['best z on the grid', _num(tr_stats.get('best_z'), 'g')],
+        ['best t on the grid', _num(tr_stats.get('best_t'), 'g')],
         ['p_A / p_I there', f'{_num(tr_stats.get("best_tpr"), ".2f")} / {_num(tr_stats.get("best_fpr"), ".3f")}'],
         ['area under the estimated ROC', _num(tr_stats.get('auc'), '.2f')]]) + '\n')
     md.append('Caveats: the model assumes independent, identically distributed voxels and replicates. Spatial '
@@ -727,7 +726,7 @@ def make_report(analysis_dir, loaded=None, out_root=None, paradigm=None, force=F
     with open(report_fn, 'w') as fh:
         fh.write('\n'.join(md))
 
-    metrics = {'name': name, 'q_fdr': Q_FDR, 'z_fdr': z_fdr, 'n_active': n_set['active'],
+    metrics = {'name': name, 'q_fdr': Q_FDR, 't_fdr': t_fdr, 'n_active': n_set['active'],
                'n_counter_active': n_set['counter-active'], 'n_inactive': n_set['inactive'], 'n_mask': n_vox,
                'mean_task_effect_active_pct': eff['active'],
                'mean_task_effect_counter_active_pct': eff['counter-active'], 'peaks': peak_rows,
@@ -741,7 +740,8 @@ def make_report(analysis_dir, loaded=None, out_root=None, paradigm=None, force=F
 
 def write_index(analysis_root):
     """analysis/stats.md: one row per report (analysis/<name>/metrics.json) with the headline numbers.
-    A metrics.json of something else (another study kept under analysis/) is left out."""
+    A metrics.json of something else (another study kept under analysis/) is left out. A report written with
+    z-scores (before 2026-12-09) shows n/a for the t columns until it is rebuilt with --force."""
     rows = []
     for d in sorted(glob.glob(f'{analysis_root}/*/metrics.json')):
         m = json.load(open(d))
@@ -749,11 +749,11 @@ def write_index(analysis_root):
             continue
         sh, trt = m['split_half_odd_even'], m['test_retest']
         rows.append([f'[{m["name"]}]({m["name"]}/report.md)', m['n_active'], m['n_counter_active'],
-                     f'{m["z_fdr"]:.2f}', f'{sh["z_pearson"]:.2f}', f'{sh["dice"]:.2f}',
+                     _num(m.get('t_fdr'), '.2f'), _num(sh.get('t_pearson'), '.2f'), f'{sh["dice"]:.2f}',
                      _num(trt.get('auc'), '.2f')])
     with open(f'{analysis_root}/stats.md', 'w') as fh:
         fh.write('# Functional analysis reports\n\n' + _md_table(
-            ['report', 'active', 'counter-active', '\\|z\\| FDR', 'odd/even z corr', 'Dice', 'ROC area'], rows) + '\n')
+            ['report', 'active', 'counter-active', '\\|t\\| FDR', 'odd/even t corr', 'Dice', 'ROC area'], rows) + '\n')
 
 
 def main():

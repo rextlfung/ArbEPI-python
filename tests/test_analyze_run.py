@@ -79,7 +79,7 @@ def test_analyze_recon_finds_the_activation_in_the_dynamic_scale_only(recon_file
     assert 1.0 < out["scale1"].psc[act].mean() < 6.0
     assert out["sum"].n_fdr >= act.sum() * 0.8
     for label in ("sum", "scale0", "scale1"):
-        for kind in ("t", "z", "psc"):
+        for kind in ("t", "psc"):
             img = nib.load(str(tmp_path / f"run_recon_{label}_{kind}.nii.gz"))
             assert img.shape == SHAPE
             assert np.allclose(img.header.get_zooms(), (2.0, 2.0, 3.0))
@@ -122,8 +122,9 @@ def test_cli_writes_maps(recon_file, tmp_path, capsys):
     main(["--recon", recon_file, "--tr", str(TR), "--onsets", *map(str, ONSETS),
           "--duration", str(DUR), "--scales", "sum", "1", "--mask", fn,
           "--out", str(tmp_path / "o"), "--tag", "x"])
-    assert (tmp_path / "o" / "x_scale1_z.nii.gz").exists()
+    assert (tmp_path / "o" / "x_scale1_psc.nii.gz").exists()
     assert (tmp_path / "o" / "x_sum_t.nii.gz").exists()
+    assert not list((tmp_path / "o").glob("*_z.*"))
     assert "scale1: dof" in capsys.readouterr().out
 
 
@@ -179,3 +180,22 @@ def test_read_recon_reads_the_shrunk_image(tmp_path):
     assert np.allclose(shrunk.series["scale0"], np.abs(a))
     with pytest.raises(ValueError, match="image must be"):
         read_recon(fn + "::X")
+
+
+def test_report_is_built_from_the_t_map(recon_file, tmp_path):
+    pytest.importorskip("matplotlib")
+    from analyze.report import make_report
+
+    out = tmp_path / "x"
+    analyze_recon(recon_file, ExperimentParams.block(TR, ONSETS, DUR), brain=np.ones(SHAPE, bool),
+                  out_dir=str(out), tag="x")
+    gre = str(tmp_path / "gre.h5")
+    with h5py.File(gre, "w") as f:
+        f["degre/img_echoes"] = np.random.default_rng(1).uniform(1, 2, SHAPE + (2,)).astype(np.float32)
+    paradigm = {"task_onset_s": ONSETS[0], "period_s": 40.0, "n_cycles": 3, "on_s": DUR}
+    report = make_report(str(out), h5=recon_file, gre_h5=gre, base="x", paradigm=paradigm)
+    text = open(report).read()
+    assert "t of the FDR survivors" in text and "z of" not in text and "|z" not in text
+    m = json.loads((out / "metrics.json").read_text())
+    assert m["t_fdr"] > 0 and m["peaks"][0]["t"] > 8
+    assert {"t_pearson", "t_fdr_odd"} <= set(m["split_half_odd_even"])

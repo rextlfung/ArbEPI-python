@@ -186,9 +186,9 @@ canonical HRF
   SPM's hemodynamic response function (peak at 5 s, undershoot at 15 s), convolved
   with the task blocks to make the regressor.
 
-t, z, dof
-  The t-score of the contrast, the z-score with the same tail probability, and
-  the degrees of freedom (frames minus design columns).
+t, dof
+  The t-score of the contrast and the degrees of freedom (frames minus design
+  columns).
 
 AR(1), prewhitening, rho
   Residuals of neighboring frames are correlated. `analyze/` estimates one

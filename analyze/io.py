@@ -142,7 +142,7 @@ def read_recon(path: str, scales: tuple = ("sum",), n_discard: int = 0,
 
 def save_stat_nifti(fn: str, vol: NDArray, voxel_size_mm, **attrs) -> None:
     """Write `fn` (.nii.gz) and `<fn minus .nii.gz>.json` with `attrs`. Unlike
-    preprocess.utils.save_recon_nifti this keeps the sign (t and z maps are
+    preprocess.utils.save_recon_nifti this keeps the sign (t and percent-change maps are
     signed). The affine is diagonal, as there: spacing, not orientation."""
     import nibabel as nib
 

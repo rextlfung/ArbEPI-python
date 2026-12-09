@@ -1,12 +1,12 @@
-# analyze/ -- task activation maps (GLM t- and z-scores)
+# analyze/ -- task activation maps (GLM t-scores)
 
 **Start with [`demo.ipynb`](demo.ipynb)**: motion correction, brain mask, maps, comparing
 two reconstructions and scoring one against a truth, on a synthetic series; set the
 paths and the paradigm in its Settings cell for your own.
 
 Turns a reconstruction (`recon/`'s `<name>_recon.h5`) into statistic maps for a
-block-design task: the t-score of a contrast per voxel, the equivalent z-score,
-and the effect in percent of the voxel's mean signal, as NIfTI. Real data is
+block-design task: the t-score of a contrast per voxel and the effect in percent
+of the voxel's mean signal, as NIfTI. Real data is
 the point; `simulate_fmri/` uses the same GLM on simulated runs, and
 `simulate_fmri/analysis.py` keeps only what needs a truth file. `score.py`
 scores a reconstruction against such a truth.
@@ -53,7 +53,7 @@ uv run python -m analyze --recon <datdir>/recon/sense_mslr_b0/<seq>_recon.h5 \
   `analyze.run.analyze_recon(path, ExperimentParams(...))`.
 
 Outputs in `--out`, per analyzed series `<label>` (`sum`, `scale0`, ...):
-`<name>_<label>_{t,z,psc}.nii.gz` (+ `.json`), `<name>_mask.nii.gz` and
+`<name>_<label>_{t,psc}.nii.gz` (+ `.json`), `<name>_mask.nii.gz` and
 `<name>_summary.json` (the file and image analyzed, design columns, dof, the AR(1)
 coefficient, the FDR-surviving |t| threshold, voxel counts).
 
@@ -80,8 +80,9 @@ and `"volume_tr"` in s (the default `--tr`).
 - The NIfTIs have a diagonal affine with the voxel size: **no orientation, no scanner
   or MNI coordinates**, origin at the corner voxel. Overlay them on images of the same
   grid (the mean, the mask, the deGRE); don't register or flip them by the header.
-- To load them: `fsleyes mean.nii.gz <name>_sum_z.nii.gz`, or
-  `nilearn.plotting.plot_stat_map("<name>_sum_z.nii.gz", bg_img=..., threshold=3.3)`.
+- To load them: `fsleyes mean.nii.gz <name>_sum_t.nii.gz`, or
+  `nilearn.plotting.plot_stat_map("<name>_sum_t.nii.gz", bg_img=..., threshold=3.3)`
+  (take the threshold from `t_p001` or `t_fdr` in the summary).
 - Check the noise model in a null region (white matter): about 0.1% of its voxels
   should exceed the p = 0.001 threshold (`t_p001` in the summary).
 
@@ -121,7 +122,7 @@ uv run python -m analyze.compare --recon rss=<a>/rss_recon.h5 mslr=<b>/<seq>_rec
 ```
 
 Every file is analyzed with the same design and one brain mask (from the first
-file unless `--mask` is given); `maps.png` shows axial slices of the statistic,
+file unless `--mask` is given); `maps.png` shows axial slices of t,
 one row per series (a multi-scale file contributes `<label>` and
 `<label>/scale<i>`), on one threshold (default p < 0.001 uncorrected, from the
 first series' dof). `timecourses.png` has the peak voxel and the mean of the
@@ -129,8 +130,8 @@ top n% of voxels (`--top-percent`, selected on the first series so the lines
 are the same voxels; `--peak-source per_series` selects on each), the task
 blocks shaded, and the power spectrum with the task fundamental marked.
 `summary.txt` is the table: dof, rho, extremes (`max t`, `min t`), the mean effect in
-the top n% of voxels (`psc`), FDR survivors. `--stat`, `--threshold` set what the maps
-show. Python: `analyze.compare.compare_recons`, `plot_maps`,
+the top n% of voxels (`psc`), FDR survivors. `--threshold` sets the maps'
+cutoff. Python: `analyze.compare.compare_recons`, `plot_maps`,
 `plot_timecourses`, `summary_table`.
 
 ## Scoring against a known truth
@@ -173,7 +174,7 @@ writes one. Two producers write it, both in
 | file | contents |
 |---|---|
 | `design.py` | `ExperimentParams`/`Condition`, the canonical HRF, `build_design_matrix` (conditions, DCT drift, constant) |
-| `glm.py` | `fit_glm` (OLS or AR(1)-prewhitened), `t_to_z`, FDR/Bonferroni |
+| `glm.py` | `fit_glm` (OLS or AR(1)-prewhitened), FDR/Bonferroni |
 | `mask.py` | `brain_mask` (BET), `load_mask` |
 | `io.py` | `read_recon` (sum and per-scale series), `save_stat_nifti` |
 | `run.py`, `__main__.py` | `analyze_recon` and the CLI |
@@ -199,8 +200,8 @@ per voxel as in FSL's FILM. A recon with a temporal penalty can leave
 residuals that are not AR(1), so check `rho` and a null region before trusting
 thresholds.
 
-**z-scores.** `t_to_z` is `sign(t) Phi^-1(F_t(|t|; dof))`, computed in log
-space so it does not saturate at |z| = 8.3.
+**No z-scores.** The maps and reports give t and its dof. A z map (the normal
+quantile with the same tail probability) holds the same information as the t map.
 
 **Scales.** The summed image is analyzed as `|X_recon|`. A component of a
 multi-scale low-rank reconstruction is not a magnitude image (the dynamic

@@ -1,4 +1,4 @@
-"""Voxel-wise GLM: contrast t-scores, z-scores and multiple-comparison correction.
+"""Voxel-wise GLM: contrast t-scores and multiple-comparison correction.
 
 `fit_glm` fits Y (V, nt) = X (nt, P) beta with an optional AR(1) noise model
 estimated the way SPM does: one autocorrelation coefficient shared by all
@@ -21,7 +21,7 @@ from dataclasses import dataclass
 
 import numpy as np
 from numpy.typing import NDArray
-from scipy import special, stats
+from scipy import stats
 
 _CHUNK = 50_000  # voxels per block of the fit; bounds float64 temporaries
 
@@ -30,7 +30,6 @@ _CHUNK = 50_000  # voxels per block of the fit; bounds float64 temporaries
 class GLMResult:
     beta: NDArray  # (V, P) float32
     t: NDArray  # (V,) contrast t-scores, float32
-    z: NDArray  # (V,) z-scores equivalent to t at `dof`
     dof: float
     rho: float  # AR(1) coefficient used (0 without prewhitening)
     sigma2: NDArray  # (V,) residual variance of the whitened model
@@ -46,15 +45,6 @@ def whiten(a: NDArray, rho: float, axis: int = -1, starts=(0,)) -> NDArray:
     out[..., 1:] = a[..., 1:] - rho * a[..., :-1]
     out[..., list(starts)] = np.sqrt(1 - rho**2) * a[..., list(starts)]
     return np.moveaxis(out, -1, axis)
-
-
-def t_to_z(t: NDArray, dof: float) -> NDArray:
-    """z with the same tail probability as t on `dof` degrees of freedom,
-    sign(t) * Phi^-1(F_t(|t|)). Computed in log space, so it does not saturate
-    at 8.3 as the naive form does once F_t rounds to 1."""
-    t = np.asarray(t, dtype=np.float64)
-    log_sf = stats.t.logsf(np.abs(t), dof)
-    return np.sign(t) * -special.ndtri_exp(log_sf)
 
 
 def t_to_p(t: NDArray, dof: float) -> NDArray:
@@ -148,8 +138,8 @@ def fit_glm(Y: NDArray, X: NDArray, contrast: NDArray, ar1: bool = True,
         sigma2[sl] = (r**2).sum(axis=1) / dof
     cb = beta @ c.astype(np.float32)
     t = cb / np.maximum(np.sqrt(sigma2 * var_c), 1e-30)
-    return GLMResult(beta=beta, t=t.astype(np.float32), z=t_to_z(t, dof).astype(np.float32),
-                     dof=float(dof), rho=float(rho), sigma2=sigma2, contrast_beta=cb)
+    return GLMResult(beta=beta, t=t.astype(np.float32), dof=float(dof), rho=float(rho),
+                     sigma2=sigma2, contrast_beta=cb)
 
 
 def to_volume(values: NDArray, mask: NDArray, fill: float = 0.0) -> NDArray:

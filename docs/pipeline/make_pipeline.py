@@ -756,20 +756,20 @@ def draw(d):
     d.arrow(f'M470 {ana_y - 14} V{ana_y - 2}')
     d.chip(470, post_y1 + 25, '<name>_mc_recon.h5 (or the recon .h5 itself)')
     ana_h = d.box(55, ana_y, 1030, None, 'ana', [
-        ('title', 'Activation maps: GLM t- and z-scores'),
+        ('title', 'Activation maps: GLM t-scores'),
         ('mono', 'analyze/ · python -m analyze'),
         ('para', 'Design: task blocks convolved with the canonical HRF, plus DCT drift terms '
                  '(periods > 128 s) and a constant. Brain mask: the postprocess one when given, else FSL '
                  'bet if on PATH (else brainextractor) on the temporal mean. Fit: SPM-style AR(1) prewhitening with '
-                 'one coefficient pooled over voxels; contrast t, z at the same tail '
-                 'probability, FDR. The summed image and each mslr scale are analyzed '
+                 'one coefficient pooled over voxels; contrast t and percent '
+                 'signal change, FDR. The summed image and each mslr scale are analyzed '
                  'separately.'),
     ])
     out2_y = ana_y + ana_h + 26
     d.arrow(f'M470 {ana_y + ana_h} V{out2_y - 2}')
     d.tag(55, out2_y, 1030, 60, [
         ('mono-b', '<out>/'),
-        ('mono-s', '<name>_{sum|scale0|scale1...}_{t,z,psc}.nii.gz · <name>_mask.nii.gz · '
+        ('mono-s', '<name>_{sum|scale0|scale1...}_{t,psc}.nii.gz · <name>_mask.nii.gz · '
                    '<name>_summary.json'),
     ])
 

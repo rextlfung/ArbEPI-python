@@ -1667,14 +1667,14 @@ own docstring measures. Any future change to that resize convention needs
 re-checking against a real B0-corrected reconstruction, not just the
 grid-alignment unit test.
 
-### `analyze/` -- task activation maps (GLM t- and z-scores) from reconstructions
+### `analyze/` -- task activation maps (GLM t-scores) from reconstructions
 
 User-facing documentation is `analyze/README.md`; this section keeps the
 design decisions. Added 2026-10-09 (user request: maps on real data, as in
 `../fmri-analysis`, the Julia successor to `fmri-analysis-matlab`), as its own
 package rather than in `simulate_fmri/`, whose `analysis.py` had the only GLM
 and was a misnomer for real data. Its data flow is `recon/`'s
-`<name>_recon.h5` -> `<name>_<scale>_{t,z,psc}.nii.gz`; it needs no torch and
+`<name>_recon.h5` -> `<name>_<scale>_{t,psc}.nii.gz`; it needs no torch and
 runs in the main `.venv` (`uv sync --extra analyze`).
 
 - **One GLM, one HRF, one DCT.** `analyze/glm.py`'s `fit_glm`,
@@ -1696,6 +1696,11 @@ runs in the main `.venv` (`uv sync --extra analyze`).
   residuals is the open question `simulate_fmri/` raised (its plain GLM
   flagged 34-37% of non-task brain), so check `rho` and a null region before
   trusting thresholds on a new reconstruction.
+- **No z-scores** (removed 2026-12-09, user decision): the z maps were the t
+  maps put through `Phi^-1(F_t(.; dof))`, so they added nothing, and the user
+  does not want z-score claims made from this data. Maps, `analyze.report` and
+  its thresholds are in t. `analyze.report` reads only the t, psc and mask
+  NIfTIs, so it also runs on analysis folders written before the change.
 - **DCT drift terms are on by default** (128 s, SPM's high-pass), constant and
   linear trend only with `drift_cutoff_s=None`. Run length matters: a run
   under ~64 s gets no drift terms.
