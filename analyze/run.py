@@ -20,7 +20,6 @@ class Maps:
 
     label: str
     t: NDArray
-    z: NDArray
     psc: NDArray  # contrast effect in percent of the voxel's mean signal
     dof: float
     rho: float
@@ -95,7 +94,7 @@ def _fit_series(label, Y, X, c, brain, base, underlay, ar1, q, keep_series):
     p_thr = glm.fdr_threshold(p, q)
     surv = p <= p_thr if p_thr > 0 else np.zeros_like(p, bool)
     t_fdr = float(np.abs(r.t[surv]).min()) if surv.any() else float("inf")
-    m = Maps(label=label, t=glm.to_volume(r.t, brain), z=glm.to_volume(r.z, brain),
+    m = Maps(label=label, t=glm.to_volume(r.t, brain),
              psc=glm.to_volume(100 * r.contrast_beta / base, brain), dof=r.dof, rho=r.rho,
              t_fdr=t_fdr, n_fdr=int(surv.sum()), n_voxels=int(brain.sum()),
              brain=brain, underlay=underlay)
@@ -109,10 +108,10 @@ def _fit_series(label, Y, X, c, brain, base, underlay, ar1, q, keep_series):
 
 
 def _write_maps(out_dir, tag, maps, summary, brain, voxel_size_mm, ar1, c, names) -> None:
-    """<tag>_<label>_{t,z,psc}.nii.gz per series, <tag>_mask.nii.gz, <tag>_summary.json."""
+    """<tag>_<label>_{t,psc}.nii.gz per series, <tag>_mask.nii.gz, <tag>_summary.json."""
     os.makedirs(out_dir, exist_ok=True)
     for label, m in maps.items():
-        for kind in ("t", "z", "psc"):
+        for kind in ("t", "psc"):
             save_stat_nifti(os.path.join(out_dir, f"{tag}_{label}_{kind}.nii.gz"),
                             getattr(m, kind), voxel_size_mm, label=label, dof=m.dof,
                             rho=m.rho, ar1=ar1, contrast=c.tolist(), design=names)

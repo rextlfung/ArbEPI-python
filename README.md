@@ -322,7 +322,7 @@ postprocess/                 Operations on recon/ output before analyze/ (main .
   __main__.py                   `python -m postprocess --recon ... --out ... [--brain-mask-from ...]`
 analyze/                     Task activation maps from reconstructions (main .venv, `uv sync --extra analyze`) -- see analyze/README.md:
   design.py                     Task blocks x canonical HRF, DCT drift terms, constant
-  glm.py                        GLM with SPM-style AR(1) prewhitening; t -> z, FDR
+  glm.py                        GLM with SPM-style AR(1) prewhitening; t, FDR
   mask.py                       Brain mask: FSL bet if on PATH, else brainextractor
   io.py                         recon .h5 (summed image, per-scale components) in, NIfTI out
   run.py, __main__.py           analyze_recon and `python -m analyze`
