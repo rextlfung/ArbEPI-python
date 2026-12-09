@@ -122,7 +122,7 @@ uv run python -m analyze.compare --recon rss=<a>/rss_recon.h5 mslr=<b>/<seq>_rec
 ```
 
 Every file is analyzed with the same design and one brain mask (from the first
-file unless `--mask` is given); `maps.png` shows axial slices of the statistic,
+file unless `--mask` is given); `maps.png` shows axial slices of t,
 one row per series (a multi-scale file contributes `<label>` and
 `<label>/scale<i>`), on one threshold (default p < 0.001 uncorrected, from the
 first series' dof). `timecourses.png` has the peak voxel and the mean of the
@@ -130,8 +130,8 @@ top n% of voxels (`--top-percent`, selected on the first series so the lines
 are the same voxels; `--peak-source per_series` selects on each), the task
 blocks shaded, and the power spectrum with the task fundamental marked.
 `summary.txt` is the table: dof, rho, extremes (`max t`, `min t`), the mean effect in
-the top n% of voxels (`psc`), FDR survivors. `--stat`, `--threshold` set what the maps
-show. Python: `analyze.compare.compare_recons`, `plot_maps`,
+the top n% of voxels (`psc`), FDR survivors. `--threshold` sets the maps'
+cutoff. Python: `analyze.compare.compare_recons`, `plot_maps`,
 `plot_timecourses`, `summary_table`.
 
 ## Scoring against a known truth
