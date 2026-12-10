@@ -80,7 +80,7 @@ paths to GitHub, demo notebooks to their pages, and the `<picture>` diagram to l
 renaming a heading that a marker names breaks the build with "no heading
 starting ..."; keep the markers in step. The per-package READMEs are the
 guides, the root README is split into pages by `## ` section
-(`notebooks`, `generate`, `session`, `custom_masks`, `mask2epi`, `ge_export`, `background`), and the
+(`paper`, `notebooks`, `generate`, `session`, `custom_masks`, `mask2epi`, `ge_export`, `background`), and the
 **design notes** (`docs/design_*.md`) are the `###` sections of this file
 that hold design history (Data flow, Index convention, `.mat` format, Key
 design decisions, GE export, the `preprocess/`/`recon/`/`postprocess/`/

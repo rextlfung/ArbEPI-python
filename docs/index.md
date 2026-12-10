@@ -12,6 +12,7 @@ the steps of a real scan in order.
 
 | I want to... | Run | Read |
 |---|---|---|
+| find what the paper used, and cite it | | {doc}`paper` |
 | see everything once | {doc}`_notebooks/quickstart` | {doc}`start_here` |
 | design a protocol, check PNS | {doc}`_notebooks/sequence_demo` | {doc}`generate` |
 | use my own sampling mask | {doc}`_notebooks/sequence_demo` | {doc}`custom_masks` |
@@ -29,6 +30,7 @@ the steps of a real scan in order.
 :caption: Start
 :maxdepth: 1
 
+paper
 notebooks
 start_here
 Overview <overview>

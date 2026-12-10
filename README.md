@@ -12,7 +12,58 @@ Acquire, reconstruct and analyze highly accelerated 3D-EPI fMRI:
 - **motion correction and activation maps**;
 - **simulated scans** that go through the same pipeline, with a known truth.
 
-It started as a Python port of the MATLAB [ArbEPI](https://github.com/rextlfung/ArbEPI). **Running the sequences needs a GE scanner** with the pge2 interpreter: the `.seq` files use GE's 4 µs rasters and do not load on other vendors' interpreters. Everything from preprocessing on needs no scanner, and the reconstruction reads k-space from any source ([your own data](recon/README.md#your-own-data)).
+It started as a Python port of the MATLAB [ArbEPI](https://github.com/rextlfung/ArbEPI). **Running the sequences needs a GE scanner** with the pge2 interpreter: the `.seq` files use GE's 4 µs rasters and are built and tested for GE only. Everything from preprocessing on needs no scanner, and the reconstruction reads k-space from any source ([your own data](recon/README.md#your-own-data)).
+
+## Coming from the paper?
+
+> Fung RTL, Lobos RA, Fessler JA, Zaitsev M, Noll DC, Nielsen JF. ArbEPI: 3D-EPI sequences from arbitrary 2D sampling masks, with multiscale low-rank reconstruction for fMRI. *Magnetic Resonance in Medicine*, accepted 2026 (DOI to follow).
+
+Most of the paper used the MATLAB and Julia toolboxes; this repository is where development continues, so its defaults are not the paper's. For exactly what the paper used:
+
+| What | Where |
+|---|---|
+| Main-text sequences (CAIPI and Poisson disc, `.seq`/`.pge`), their sampling schedules, raw data and reconstructions | [Example session](https://doi.org/10.5281/zenodo.24093480) |
+| Sequence design (MATLAB) | [ArbEPI](https://github.com/rextlfung/ArbEPI) v1.1.0, [DOI](https://doi.org/10.5281/zenodo.24144086) |
+| Preprocessing (MATLAB) | [epi-preprocessing](https://github.com/rextlfung/epi-preprocessing), [DOI](https://doi.org/10.5281/zenodo.21122530) |
+| Multiscale low-rank reconstruction (Julia) | [mslr-recon](https://github.com/rextlfung/mslr-recon), [DOI](https://doi.org/10.5281/zenodo.21781373) |
+| Supporting Information S6 sequences (Radial PD, CIRCUS, GOCART) | this repository at tag [`paper-si-s6`](https://github.com/rextlfung/ArbEPI-python/tree/paper-si-s6), see below |
+
+### The Supporting Information S6 sequences
+
+All three patterns: 90 × 90 × 60 at 2.4 mm, R = 6 (12 shots × ETL 75), TE 30 ms, volume TR 0.8 s (0.800016 s as played), 75 frames, radial echo ordering, and **water excitation** (the main-text sequences use fat saturation). The masks were made with the MATLAB toolbox (`pd_sample.m`, `circus_sample.m`, `gocart_sample.m`); this repository does not generate CIRCUS or GOCART masks. Readout and blip slew rates differ per pattern:
+
+| Pattern | Ramp up / ramp down / blip (T/m/s) | Echo spacing | Predicted peak PNS |
+|---|---|---|---|
+| Radial PD | 140 / 160 / 200 | 612 µs | 77.3% |
+| CIRCUS | 155 / 190 / 200 | 596 µs | 79.2% |
+| GOCART | 145 / 145 / 165 | 648 µs | 78.4% |
+
+Their deGRE has the EPI's own grid and FOV (TR 6.60 ms, slew 125 T/m/s). The tag holds the code that built all of these: with the same masks and settings it gives the scanned sequences, except for the spoiler gradient after each shot, whose size is random. The mask file and build script are not in the repository.
+
+### The main-text protocol with the current code
+
+`main.py` builds the repository's default protocol, so run this instead:
+
+```python
+from params import load_params
+from sample.gen_sampling_masks import resolve_omegas
+from sequences.ArbEPI import generate_arbepi
+from sequences.EPIcal import generate_epical
+from sequences.deGRE import generate_degre
+from sequences.noise import generate_noise
+
+params = load_params(R=6, ETL=75, volume_tr=0.8, duration=300, n_frames_discard=12,
+                     epi_trajectory='laminar', excitation='fatsat',
+                     sampling_method='pd')   # or 'caipi'
+generate_arbepi(resolve_omegas(params), params)
+generate_epical(params)
+generate_noise(params)
+generate_degre(params)
+```
+
+Both reach TE 30 ms and 0.8 s per volume, at a predicted peak PNS of 79.8% (Poisson disc, default `seed`) and 77.9% (CAIPI). That is close to the 80% limit, so check again ([GE export](#executing-on-ge-scanners)) after changing anything. It is the same protocol, **not the same sequence**: the masks differ (and the Poisson-disc calibration region is larger), as do the readout design and slew rates, the fat-saturation pulse and the spoiling. The reconstruction in [`recon/`](recon/README.md) has also moved on from the paper's, notably in how the regularization weights are chosen.
+
+The paper calls the toolbox vendor-neutral, which describes the Pulseq format. The `.seq` files this repository writes are **built and tested for GE only** (4 µs gradient and block rasters).
 
 ## Start with a notebook
 
