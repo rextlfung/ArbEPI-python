@@ -1,0 +1,30 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the paper."
+title: ArbEPI-python
+type: software
+authors:
+  - family-names: Fung
+    given-names: Rex T.L.
+license: MIT
+repository-code: "https://github.com/rextlfung/ArbEPI-python"
+url: "https://arbepi-python.readthedocs.io"
+# Add the DOI here once the paper is published.
+preferred-citation:
+  type: article
+  title: "ArbEPI: 3D-EPI sequences from arbitrary 2D sampling masks, with multiscale low-rank reconstruction for fMRI"
+  authors:
+    - family-names: Fung
+      given-names: Rex T.L.
+    - family-names: Lobos
+      given-names: Rodrigo A.
+    - family-names: Fessler
+      given-names: Jeffrey A.
+    - family-names: Zaitsev
+      given-names: Maxim
+    - family-names: Noll
+      given-names: Douglas C.
+    - family-names: Nielsen
+      given-names: Jon-Fredrik
+  journal: Magnetic Resonance in Medicine
+  year: 2026
+  status: in-press
