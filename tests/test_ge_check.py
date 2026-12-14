@@ -6,7 +6,7 @@ meant these tests silently skipped on every fresh checkout/CI run.
 
 Numerical correctness of the underlying algorithms is validated against
 real MATLAB output separately (with scripts since removed, in git history; ge/acoustics.py's
-module docstring, and CLAUDE.md's PNS finding) -- this only checks the
+module docstring, and lib/CLAUDE.md's PNS findings) -- this only checks the
 pipeline runs and returns sane values on real sequences, since that
 cross-check needs a local MATLAB install this suite can't assume.
 """
@@ -37,7 +37,7 @@ def test_acoustics_over_threshold_does_not_block_ok():
     # ../ArbEPI/lib/check_grad_acoustics.m only ever calls MATLAB's
     # warning(...) when over threshold, never error(...) -- it has never
     # blocked a real MATLAB --ge export, so .ok must not gate on it either
-    # (see CLAUDE.md's "Real behavioral bug caught while wiring this in").
+    # (see ge/CLAUDE.md's "Real behavioral bug caught while wiring this in").
     report = _clean_report(acoustics_max_in_band=0.9)
     assert report.ok
     assert 'WARN' in report.summary()
@@ -98,7 +98,7 @@ def test_arbepi_default_params_peak_pns_under_normal_mode_limit(tmp_path):
     the default params (POPE asymmetric readout ramps + tuned blip slew,
     see params.py's slew section) must stay under GE's 80% normal-mode PNS
     limit. This is the check that was impossible before the POPE readout:
-    the old symmetric-derate design measured ~84% (see CLAUDE.md's PNS
+    the old symmetric-derate design measured ~84% (see lib/CLAUDE.md's PNS
     section), and PNSwt = 0 before that disabled the check entirely.
 
     Builds every frame, not just frame 0: frames differ in their largest

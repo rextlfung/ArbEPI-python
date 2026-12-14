@@ -3,7 +3,7 @@ round trip. Thin wrappers around ge/seq2ceq.py + ge/writeceq.py (validated
 against real MATLAB seq2ceq/writeceq to byte-identical/near-identical
 output) and ge/check.py (validated against real MATLAB
 pge2.check/pge2.pns/check_grad_acoustics output to float64/<0.04%
-precision) -- see CLAUDE.md for the full validation record.
+precision) -- see ge/CLAUDE.md for the full validation record.
 """
 
 from pathlib import Path

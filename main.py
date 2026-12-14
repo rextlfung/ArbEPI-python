@@ -31,7 +31,7 @@ def main(export_ge: bool = False, plot: bool = False, gre: str = 'degre'):
     # sampling masks" section); otherwise it falls back to this repo's own
     # gen_sampling_masks, using params.R/sampling_method and params.seed
     # (0 by default -- reproducible mask, every PNS/timing number quoted in
-    # CLAUDE.md/README is seed-dependent; None gives a fresh, unseeded mask
+    # lib/CLAUDE.md/README is seed-dependent; None gives a fresh, unseeded mask
     # each run).
     try:
         omegas = resolve_omegas(params)

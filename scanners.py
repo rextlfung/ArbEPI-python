@@ -20,7 +20,7 @@ into a `pp.Opts`.
 `ge_coil` is the coil identifier string that keys `ge/pns.py`'s and
 `ge/acoustics.py`'s per-coil tables -- this repo's pure-Python port of
 MATLAB's `pge2.opts(...)`/`check_grad_acoustics(...)` (ge/ge_export.py has
-no MATLAB round trip; see CLAUDE.md's GE export section). `chronaxie`/
+no MATLAB round trip; see ge/CLAUDE.md). `chronaxie`/
 `rheobase`/`alpha` duplicate the PNS SAFE-model coefficients from the same
 `pge2.opts.m` table (used by ge/pns.py's pure-Python PNS check -- see
 ge/check.py); `check_grad_acoustics`'s per-coil acoustic-resonance bands

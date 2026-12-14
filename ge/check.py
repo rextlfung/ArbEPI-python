@@ -19,7 +19,7 @@ MATLAB's window -- per-segment `segment_dead_time`/`segment_ringdown_time`
 padding added by `pge2.getsegmentinstance.m` (~117us/segment, a
 GE-Ceq-interpreter artifact with no Pulseq-timeline equivalent) -- is not
 reproduced: validated against MATLAB, it left the acoustics number within
-0.04% (CLAUDE.md's GE export section has the record).
+0.04% (ge/CLAUDE.md has the record).
 """
 
 from dataclasses import dataclass

@@ -5,7 +5,7 @@ read from a repo file, so the site's prose is never a second copy:
 
     <!-- readme: ge/README.md -->                       the whole file
     <!-- section: README.md :: Getting started -->      one section
-    <!-- section: CLAUDE.md :: Data flow :: 2 -->       ... with its heading at level 2
+    <!-- section: sequences/CLAUDE.md :: Data flow :: 2 --> ... with its heading at level 2
     <!-- section: README.md :: @intro -->               text before the first `## `
 
 A section runs from its heading (matched by prefix, at any level) to the next

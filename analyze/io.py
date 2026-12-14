@@ -39,7 +39,7 @@ class Recon:
 def read_frames(ds: h5py.Dataset, frames: slice, scale: int | None = None) -> NDArray:
     """ds[..., frames] along the time axis (axis 3), a block of frames at a time
     (a bare ds[()] on these chunked datasets is two orders of magnitude slower:
-    CLAUDE.md, recon/utils.py's read_frames_cropped). scale: take just that index
+    recon/CLAUDE.md, recon/utils.py's read_frames_cropped). scale: take just that index
     of the trailing component axis of a 5-D dataset."""
     idx = range(*frames.indices(ds.shape[3]))
     trailing = () if scale is not None else ds.shape[4:]
