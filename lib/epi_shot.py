@@ -51,7 +51,7 @@ def build_epi_shot_parts(
     # max_slew=100 T/m/s brought it to 84.3%; the asymmetric POPE readout
     # ramps -- see lib/make_readout_grads.py's module docstring and
     # params.py's ro_slew_rise/ro_slew_fall -- took it under the 80%
-    # normal-mode limit). See CLAUDE.md's PNS section.
+    # normal-mode limit). See lib/CLAUDE.md's PNS findings.
     sys = derated_sys(params)
 
     # Excitation, and the fat-sat pulse (None for water excitation, see

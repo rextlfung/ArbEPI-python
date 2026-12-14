@@ -182,7 +182,7 @@ def generate_arbepi(omegas: np.ndarray, params: Params, seqname: str = 'ArbEPI')
     # (echo - (ETL/2 - 0.5)) gro-durations. `min_te + te_delay` is the TE
     # actually achieved at that nominal echo (equals params.TE when
     # achievable; falls back to min_te, matching calc_te_tr_delays' own
-    # "warns, never raises" behavior, when it isn't -- see CLAUDE.md).
+    # "warns, never raises" behavior, when it isn't -- see lib/CLAUDE.md).
     # Identical for every shot/frame, since readout timing doesn't vary
     # across them.
     gro_dur = pp.calc_duration(rg.gro)

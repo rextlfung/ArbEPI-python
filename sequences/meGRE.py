@@ -4,7 +4,7 @@ A multi-echo successor to sequences/deGRE.py for the three maps the
 reconstruction needs from the calibration scan, in priority order: B0
 (phase difference between echoes), R2* (magnitude decay over echo time) and
 coil sensitivities. Not wired into main.py / preprocess yet -- see
-`docs/review-findings.md`-style notes in CLAUDE.md's deGRE paragraph for the
+`docs/review-findings.md`-style notes in sequences/CLAUDE.md's deGRE paragraph for the
 measured numbers.
 
 Differences from deGRE.py:
@@ -57,8 +57,8 @@ from lib.trap4ge import ceil_to_raster, trap4ge
 from params import Params, load_params
 
 # T2* used for the R2* precision figure of merit in `precision_table`: gray
-# matter at 3 T, uncorrected (Wansapura 1999 / Peters 2006, see CLAUDE.md's
-# simulate_fmri section).
+# matter at 3 T, uncorrected (Wansapura 1999 / Peters 2006, see
+# simulate_fmri/CLAUDE.md).
 T2STAR_S = 47e-3
 
 

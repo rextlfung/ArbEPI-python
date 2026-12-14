@@ -28,8 +28,8 @@ test = ["pytest"]
 lint = ["ruff>=0.6"]
 # Raw scanner data -> reconstruction-ready files (preprocess/). Deliberately
 # excludes BART and hmriutils: coil whitening/compression are plain numpy, and
-# ESPIRiT smaps and the ramp-sample gridding use sigpy instead (see CLAUDE.md's
-# preprocess/ section for why). Raw ScanArchive reading needs GE's proprietary
+# ESPIRiT smaps and the ramp-sample gridding use sigpy instead (see
+# preprocess/CLAUDE.md for why). Raw ScanArchive reading needs GE's proprietary
 # GERecon SDK, which is NOT pip-installable and NOT listed here -- it must be
 # installed separately by the user (see preprocess/README.md), and its
 # compiled extension is ABI-locked to Python 3.10 with numpy<2.0, so this extra

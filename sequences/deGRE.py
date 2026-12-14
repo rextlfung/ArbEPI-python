@@ -120,7 +120,7 @@ def generate_degre(params: Params, seqname: str = 'deGRE') -> pp.Sequence:
     # shapes gxSpoil to start from the readout's trailing amplitude for a
     # shorter spoiler) -- that produces an arbitrary-waveform gradient,
     # which trap4ge (and this repo's GE raster-alignment invariant, see
-    # CLAUDE.md) isn't set up to handle; the plain trapezoid this repo
+    # lib/CLAUDE.md) isn't set up to handle; the plain trapezoid this repo
     # already used is a deliberate, documented deviation, not an
     # oversight. No z-spoiler here (unlike this file's former single-echo
     # GRE, which used one as a fat-sat crusher) -- writeB0.m has none

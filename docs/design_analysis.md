@@ -2,8 +2,8 @@
 
 The GLM choices behind `analyze/`, and the signal model, measurements and
 findings behind `simulate_fmri/`. Shown unedited from the repository's
-`CLAUDE.md`. For usage, see {doc}`analyze` and {doc}`simulate_fmri`.
+`CLAUDE.md` files. For usage, see {doc}`analyze` and {doc}`simulate_fmri`.
 
-<!-- section: CLAUDE.md :: `analyze/` -- :: 2 -->
+<!-- section: analyze/CLAUDE.md :: `analyze/` -- :: 2 -->
 
-<!-- section: CLAUDE.md :: `simulate_fmri/` -- :: 2 -->
+<!-- section: simulate_fmri/CLAUDE.md :: `simulate_fmri/` -- :: 2 -->

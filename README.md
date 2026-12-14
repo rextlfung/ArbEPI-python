@@ -297,7 +297,7 @@ Every sequence is first checked against the scanner's limits (`ge.ge_export.chec
 
 The limits come from the `ScannerSpec` that `scanner` selects (`scanners.py`), which the sequence design uses too. PNS is predicted with GE's IEC 60601-2-33:2022 model and the weights `PNSwt`; leave those alone for human scans.
 
-**If PNS is too high** lower `ro_slew_rise`, `ro_slew_fall`, `blip_slew` or `slew_derate` in `params.py`. The defaults (155/190/200/120 T/m/s) were swept for the default protocol and sit about 1 point under the 80% line, so another scanner, mask, `R`, `ETL` or resolution needs a check. The readout's ramp-up is slower than its ramp-down (POPE, [Huber et al. 2026](https://doi.org/10.64898/2026.07.22.739360)), because predicted PNS peaks at the end of each slew event; `uv run python -m plot.compare_readout_pns` compares it with a symmetric readout. `CLAUDE.md` has the record of the sweeps.
+**If PNS is too high** lower `ro_slew_rise`, `ro_slew_fall`, `blip_slew` or `slew_derate` in `params.py`. The defaults (155/190/200/120 T/m/s) were swept for the default protocol and sit about 1 point under the 80% line, so another scanner, mask, `R`, `ETL` or resolution needs a check. The readout's ramp-up is slower than its ramp-down (POPE, [Huber et al. 2026](https://doi.org/10.64898/2026.07.22.739360)), because predicted PNS peaks at the end of each slew event; `uv run python -m plot.compare_readout_pns` compares it with a symmetric readout. `lib/CLAUDE.md` has the record of the sweeps.
 
 The exporter was validated against MATLAB's PulCeq output: byte-identical or one float32 ULP apart on the four sequences of the time (before the dual-echo deGRE replaced the single-echo GRE).
 
@@ -313,7 +313,7 @@ quickstart.ipynb            The whole pipeline on a small simulated scan
 demo.ipynb                  main.py step by step, with the diagnostic plots and the GE feasibility check
 sample/                     Sampling mask generators (caipi, ticaipi, pd, rand); external_mask.py
                               is a manual escape hatch for a collaborator-supplied mask, not a
-                              fifth params.sampling_method -- see CLAUDE.md
+                              fifth params.sampling_method -- see sample/CLAUDE.md
 lib/
   mask2epi.py                Core algorithm: partitions a 2D mask into EPI trajectories
                               (mask2epi_laminar / mask2epi_radial, selected by params.epi_trajectory)
@@ -358,7 +358,7 @@ preprocess/                Raw ScanArchives -> one reconstruction-ready file per
 recon/                        Image reconstruction (.venv-recon, uv sync), on PyTorch/mirtorch -- see recon/README.md:
                               min_x 0.5||Ax - y||^2 + g(x)
   operators.py               Encoding operators A: SENSE, SENSE_B0 (B0 phase accrual, time-segmented,
-                                 L=32 in production -- swept, see CLAUDE.md), SENSE_B0_R2star (+ R2* decay)
+                                 L=32 in production -- swept, see recon/CLAUDE.md), SENSE_B0_R2star (+ R2* decay)
   regularizers.py               g(x): MultiScaleLowRank (multi-scale low-rank, patch SVST), WaveletTV (3D wavelet + TV)
   solvers.py                    pogm_restart (PGM/FPGM/POGM), pdhg (Condat-Vu, via mirtorch), cg
   sense.py                      Iterative SENSE driver: --reg {none,mslr,wavelet-tv}, --B0, --R2star
@@ -427,7 +427,7 @@ then open `docs/_build/html/index.html`. See `CLAUDE.md`'s "Documentation site" 
 
 The sequence-generation side (`params.py`, `main.py`, `sample/`, `lib/`, `sequences/`, `plot/`) is the port of the MATLAB original; `ge/`, `preprocess/` and `recon/` port other toolchains (see [References](#references)). A few things from the original MATLAB repo are handled differently — see below.
 
-- **GE `.pge` export**: `ge/` is a pure-Python port of the PulCeq/pge2 toolchain (`seq2ceq`, `writeceq`, and the `pge2.pns`/`check_grad_acoustics` feasibility checks), and is the operative path for `ge/ge_export.py`/`main.py --ge` — no MATLAB round trip, no sibling `../pulseq`/`../toppe`/`../PulCeq`/`../ArbEPI` checkouts required. Validated field-by-field and, for two of the four default sequences at the time (before `GRE` became today's dual-echo `deGRE`), byte-for-byte against real MATLAB output, including end to end through `main.py --ge` itself (see `ge/`'s module docstrings and `CLAUDE.md`). See [Executing on GE scanners](#executing-on-ge-scanners) above.
+- **GE `.pge` export**: `ge/` is a pure-Python port of the PulCeq/pge2 toolchain (`seq2ceq`, `writeceq`, and the `pge2.pns`/`check_grad_acoustics` feasibility checks), and is the operative path for `ge/ge_export.py`/`main.py --ge` — no MATLAB round trip, no sibling `../pulseq`/`../toppe`/`../PulCeq`/`../ArbEPI` checkouts required. Validated field-by-field and, for two of the four default sequences at the time (before `GRE` became today's dual-echo `deGRE`), byte-for-byte against real MATLAB output, including end to end through `main.py --ge` itself (see `ge/`'s module docstrings and `ge/CLAUDE.md`). See [Executing on GE scanners](#executing-on-ge-scanners) above.
 - **Fat-sat RF pulse**: a min-phase SLR pulse like the MATLAB original's (`toppe.utils.rf.makeslr`), designed by `lib/slr.py`, a small port of SigPy's `dzrf`. It is longer and narrower than the original's (TBW 2 over 6 ms instead of TBW 3 over 4 ms) so it leaves water alone: the original's parameters tip on-resonance water by 9°, and the Gaussian this port used before by 26°, which caused most of the temporal fluctuation in static phantom scans (`docs/review-findings.md` item 255).
 - **Water excitation** (not in the MATLAB original): `params.excitation = 'water'` swaps the fat-sat pulse, its crusher and the sinc excitation for a slab-selective binomial 1-3-3-1 water-excitation train (`lib/make_water_excitation.py`), 8.0 ms shorter per shot on the default protocol. The default since 2026-09-30; `'fatsat'` remains available.
 - **Plotting** (`plot/plotting.py`) covers the sampling mask, k-space trajectory, point-spread-function, and single-TR pulse-diagram plots. The interactive scroll/slider mask viewer from the MATLAB repo is not ported. The single-TR plot (`plot_one_tr`) isn't a custom pulse-diagram renderer — it's a thin wrapper around pypulseq's own `Sequence.plot()`. Mask/PSF/trajectory plots take an optional `frame_idx` to select one frame out of a multi-frame run; see `plot/plotting.py`'s module docstring for why the per-frame trajectory plot draws through exact-sliced ADC samples rather than the fine continuous line pypulseq's `calculate_kspace()` returns for the whole sequence. `plot/plot_last_run.py` drives all of this against the most recent `output/` run (`uv run python main.py --plot`, or standalone via `uv run python -m plot.plot_last_run`).
@@ -441,7 +441,7 @@ Source repositories this port is derived from or ports code from:
 - [rextlfung/epi-preprocessing](https://github.com/rextlfung/epi-preprocessing) — the MATLAB original `preprocess/` ports.
 - [HarmonizedMRI/PulCeq](https://github.com/HarmonizedMRI/PulCeq) — `ge/` ports `seq2ceq.m`/`writeceq.m`/`pge2.pns.m`/`check_grad_acoustics.m` from here.
 - [HarmonizedMRI/B0shimming](https://github.com/HarmonizedMRI/B0shimming) — `sequences/deGRE.py` is adapted from this repo's `writeB0.m`.
-- `../mslr-recon` (Julia, MIRT.jl) — the multi-scale low-rank reconstruction `recon/` started as a port of, and was validated against on real scanner data (see `CLAUDE.md`).
+- `../mslr-recon` (Julia, MIRT.jl) — the multi-scale low-rank reconstruction `recon/` started as a port of, and was validated against on real scanner data (see `recon/CLAUDE.md`).
 
 Libraries this repo depends on:
 
@@ -451,7 +451,7 @@ Libraries this repo depends on:
 - [PyTorch](https://pytorch.org/) and [MIRTorch](https://github.com/guanhuaw/MIRTorch) — the linear operators, time-segmented B0 approximation (`mri_exp_approx`) and primal-dual solver behind `recon/` (BSD).
 - [BrainWeb](https://brainweb.bic.mni.mcgill.ca/) — the digital brain phantom of `simulate_fmri/` (Collins DL et al., IEEE Trans Med Imaging 1998;17(3):463-468, [doi:10.1109/42.712135](https://doi.org/10.1109/42.712135); Aubert-Broche B et al., NeuroImage 2006;32(1):138-145, [doi:10.1016/j.neuroimage.2006.03.052](https://doi.org/10.1016/j.neuroimage.2006.03.052)), downloaded on first use by [brainweb-dl](https://github.com/paquiteau/brainweb-dl). Until 2026-12 it came through [SNAKE-fMRI](https://github.com/mind-inria/snake-fmri) (Comby, Vignaud, Ciuciu, [arXiv:2404.08282](https://arxiv.org/abs/2404.08282)), which also drove a since-removed Cartesian "ideal" simulation mode; its occipital activation region is still used.
 - [PyWavelets](https://github.com/PyWavelets/pywt) — wavelet filter taps for `recon/regularizers.py`'s `Wavelet3D` (MIT).
-- [BART](https://mrirecon.github.io/bart/) — considered for coil compression/whitening/parallel imaging and explicitly dropped in favor of plain numpy + SigPy (see `CLAUDE.md`); noted here since several docstrings describe what this repo does *instead* of calling it.
+- [BART](https://mrirecon.github.io/bart/) — considered for coil compression/whitening/parallel imaging and explicitly dropped in favor of plain numpy + SigPy (see `preprocess/CLAUDE.md`); noted here since several docstrings describe what this repo does *instead* of calling it.
 - [MRIFieldmaps.jl](https://github.com/MagneticResonanceImaging/MRIFieldmaps.jl) — B0 field map estimation (MIT), invoked as a subprocess from `preprocess/b0map.py` via the self-contained Julia project in `preprocess/julia/`; requires a separate `julia` install (see `preprocess/README.md`), not otherwise part of this repo's Python dependency set.
 - [ROMEO.jl](https://github.com/korbinian90/ROMEO.jl) — phase unwrapping (MIT), used by `preprocess/julia/b0map.jl` to build the field map solve's initial guess; same Julia project as MRIFieldmaps.jl above.
 
